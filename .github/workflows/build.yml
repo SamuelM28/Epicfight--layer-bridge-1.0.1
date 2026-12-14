@@ -22,6 +22,11 @@ jobs:
       - name: Restore project sources
         run: base64 -d .project-source.tar.gz.b64 | tar -xz
 
+      - name: Patch compile issues
+        run: |
+          sed -i 's/(LivingEntityPatch) patch/(yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch<net.minecraft.client.player.AbstractClientPlayer>) (Object) patch/' src/main/java/com/tiago/efbridge/BridgeLayer.java
+          sed -i '/r\.normalize();/d' src/main/java/com/tiago/efbridge/PoseBinder.java
+
       - name: Build
         run: gradle build --no-daemon --stacktrace
 
