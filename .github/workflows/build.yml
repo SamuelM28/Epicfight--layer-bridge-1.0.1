@@ -43,6 +43,7 @@ jobs:
           if old not in s:
               raise SystemExit("PoseBinder rotation block not found; refusing to build an unpatched jar")
           s = s.replace(old, new)
+          s = s.replace("        r.normalize();", "")
           if "v.getEulerAnglesZYX(euler);" not in s:
               raise SystemExit("Euler ZYX conversion missing; refusing to build")
           p.write_text(s)
