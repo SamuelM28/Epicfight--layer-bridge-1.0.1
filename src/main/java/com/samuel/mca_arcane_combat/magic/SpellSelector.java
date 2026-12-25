@@ -110,7 +110,6 @@ public final class SpellSelector {
     }
 
     private static boolean isMcaResident(LivingEntity entity) {
-        var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-        return id != null && "mca".equals(id.getNamespace());
+        return SpellcasterCapability.isMcaResident(entity);
     }
 }
