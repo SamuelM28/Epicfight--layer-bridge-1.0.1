@@ -14,12 +14,13 @@ public final class InventorySpellGoal extends Goal {
     private SpellSelector.Choice choice;
     private SpellCastSession session;
     private LivingEntity target;
+    private int lastTargetSeenTick = Integer.MIN_VALUE;
     private int lastScanTick = Integer.MIN_VALUE;
 
     public InventorySpellGoal(Mob mob) {
         this.mob = mob;
-        // Priority 0 plus MOVE/LOOK prevents lower-priority melee goals from taking over
-        // while this goal is actively handling a magical threat.
+        // Top priority with MOVE/LOOK: the resident's native melee goals cannot
+        // take control while this spell-only goal has a valid magical loadout.
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -27,16 +28,18 @@ public final class InventorySpellGoal extends Goal {
         if (!mob.isAlive() || mob.isNoAi() || mob.level().isClientSide
                 || !mob.getCapability(SpellcasterCapability.DATA).isPresent()) return false;
         refreshInventoryIfNeeded();
-        target = McaTargetResolver.target(mob);
-        return hasMagicLoadout() && (validTarget(target) || hasRecentThreatAndSupport());
+        if (!hasMagicLoadout()) return false;
+        captureAndSuppressPhysicalTarget();
+        return validTarget(target) || hasRecentThreatAndSupport();
     }
 
     @Override public boolean canContinueToUse() {
         if (!mob.isAlive() || mob.isRemoved() || mob.isNoAi()) return false;
         refreshInventoryIfNeeded();
-        target = McaTargetResolver.target(mob);
-        return hasMagicLoadout() && (validTarget(target) || hasRecentThreatAndSupport()
-                || (session != null && session.isActive()));
+        if (!hasMagicLoadout()) return false;
+        captureAndSuppressPhysicalTarget();
+        return validTarget(target) || hasRecentThreatAndSupport()
+                || (session != null && session.isActive());
     }
 
     @Override public void start() {
@@ -45,23 +48,22 @@ public final class InventorySpellGoal extends Goal {
     }
 
     @Override public void tick() {
-        target = McaTargetResolver.target(mob);
+        refreshInventoryIfNeeded();
+        if (!hasMagicLoadout()) return;
+        captureAndSuppressPhysicalTarget();
         boolean enemyAvailable = validTarget(target);
-        if (enemyAvailable) {
-            mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
-        } else if (!hasRecentThreatAndSupport()) {
+        if (enemyAvailable) mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        else if (!hasRecentThreatAndSupport()) {
             if (session != null) session.cancel();
             session = null;
             return;
         }
 
-        // A cast already in progress (especially a channelled spell) is never
-        // discarded merely because its original combat target disappeared.
+        // Keep the current cast intact while its channel lifecycle is active.
         if (session != null && session.isActive()) {
             if (session.tick()) return;
             session = null;
         }
-        refreshInventoryIfNeeded();
         if (!hasMagicLoadout()) return;
         selectAndStart();
         if (session == null && enemyAvailable) maintainCastingPosition();
@@ -72,6 +74,24 @@ public final class InventorySpellGoal extends Goal {
         session = null;
         choice = null;
         target = null;
+        lastTargetSeenTick = Integer.MIN_VALUE;
+    }
+
+    /**
+     * Preserve MCA's hostile target locally for spell selection, then erase the
+     * Brain/Mob melee target so MCA's physical attack behaviours stop running.
+     * Social, schedule, inventory and non-combat Brain memories are untouched.
+     */
+    private void captureAndSuppressPhysicalTarget() {
+        LivingEntity acquired = McaTargetResolver.target(mob);
+        if (validTarget(acquired)) {
+            target = acquired;
+            lastTargetSeenTick = mob.tickCount;
+        } else if (!validTarget(target)
+                || mob.tickCount - lastTargetSeenTick > THREAT_MEMORY_TICKS) {
+            target = null;
+        }
+        McaTargetResolver.clearPhysicalCombatTarget(mob);
     }
 
     private void selectAndStart() {
