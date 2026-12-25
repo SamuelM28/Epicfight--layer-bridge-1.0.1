@@ -30,6 +30,19 @@ public final class McaTargetResolver {
         if (mob.getTarget() != null) mob.setTarget(null);
     }
 
+    /** Restores a still-valid hostile target when the resident no longer has a magical loadout. */
+    public static void restorePhysicalCombatTarget(Mob mob, LivingEntity target) {
+        if (target == null || !target.isAlive() || target == mob || mob.isAlliedTo(target)) return;
+        mob.setTarget(target);
+        for (String getterName : new String[]{"getBrain", "getMCABrain"}) {
+            try {
+                Object brain = mob.getClass().getMethod(getterName).invoke(mob);
+                Method set = brain.getClass().getMethod("setMemory", MemoryModuleType.class, Object.class);
+                set.invoke(brain, MemoryModuleType.ATTACK_TARGET, target);
+            } catch (ReflectiveOperationException | LinkageError ignored) { }
+        }
+    }
+
     private static void eraseBrainTarget(Mob mob, String getterName) {
         try {
             Method getter = mob.getClass().getMethod(getterName);
