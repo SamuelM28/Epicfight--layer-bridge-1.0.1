@@ -1,22 +1,29 @@
 # MCA Arcane Combat
 
-Forge addon for Minecraft 1.20.1. Target environment:
+Forge addon targeting Minecraft 1.20.1.
 
-- MCA Reborn 7.7.6
-- Heartstead (latest Forge release for 1.20.1; optional integration)
-- Iron's Spells 'n Spellbooks 3.16.5
-- No Curios dependency
+## Target environment
+- Forge 47.4.16
+- MCA Reborn 7.7.6+
+- Heartstead (latest Forge 1.20.1 release; optional)
+- Iron's Spells 'n Spellbooks 1.20.1-3.16.5
+- No Curios dependency in this addon
 
-## Intended behavior
+## Implemented in this branch
+- MCA resident inventory adapter using the resident's normal getInventory() container.
+- Reads real Iron's ISpellContainer data from spellbooks and imbued items; extracts the actual registered spell and stored level from each slot.
+- Detects Iron's staff/casting implement classes independently from the spellbook.
+- Persistent per-resident Iron's MagicData, mana regeneration, and cooldown ticking.
+- MCA guard target resolution from getMCABrain().getMemory(ATTACK_TARGET), with vanilla target fallback.
+- Spell-first AI goal: if at least one inventory spell passes Iron's own pre-cast checks, it takes priority over the melee goal. If no spell can be cast (empty book, invalid target, out of range, cooldown, or insufficient mana), the goal yields and the original MCA/Heartstead combat AI can use the sword.
+- Native Iron's mob cast lifecycle (CastSource.MOB), including pre-cast, cast duration/channel ticks, effect execution, mana cost, and spell cooldown.
+- Staff swap into main hand when a staff is present in the resident's normal inventory; the previous main-hand item is moved into the staff's inventory slot rather than discarded.
 
-A normal MCA combatant does **not** need the mage profession or a Heartstead class. The addon will inspect the NPC's ordinary inventory. If it finds a usable Iron's Spells spellbook or staff, it will select spells intelligently and give spellcasting priority over the sword. The sword is a fallback only when no valid spell can currently be cast (for example, no spell, insufficient mana, cooldown, or invalid range).
-
-The implementation is being built around a separate spell-combat controller so Heartstead's schedules, professions, troop logic and other goals are not replaced wholesale.
-
-## Development status
-
-Initial Forge project scaffold only. The next implementation milestone is to inspect the exact MCA 7.7.6 combatant/guard goal classes and Iron's Spells 3.16.5 casting APIs, then add the inventory scanner and spell-selection/launch controller. This scaffold is not yet a playable addon.
+## Design constraints
+The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It only adds a combat goal to MCA guards. The goal owns MOVE/LOOK only while an actual usable spell is selected; otherwise it yields to the existing AI.
 
 ## Build
+Java 17, Gradle 8.1.1. Iron's API and runtime are resolved from the official Redspace Maven repository. Third-party mod JARs are not bundled.
 
-Requires Java 17. Run gradle build. Dependencies are resolved from Maven/Curse Maven; no mod libraries are bundled.
+## Verification status
+Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.5 before it should be treated as a release build.
