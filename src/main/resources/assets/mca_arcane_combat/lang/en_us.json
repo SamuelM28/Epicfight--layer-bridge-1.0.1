@@ -3,5 +3,8 @@
   "key.categories.mca_arcane_combat": "MCA Arcane Combat",
   "screen.mca_arcane_combat.resident_spellbook": "Resident spellbook",
   "screen.mca_arcane_combat.slot_label": "Spellbook slot",
-  "screen.mca_arcane_combat.inventory": "Inventory"
+  "screen.mca_arcane_combat.inventory": "Inventory",
+  "mca_arcane_combat.duel": "Friendly Duel",
+  "mca_arcane_combat.reward.title": "Choose your duel reward",
+  "mca_arcane_combat.reward.search": "Search items"
 }
