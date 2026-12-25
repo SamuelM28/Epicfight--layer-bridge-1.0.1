@@ -9,6 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -99,7 +100,7 @@ public final class SpellSelector {
                     target.getBoundingBox().inflate(SpellPriorityConfig.AREA_RADIUS.get()),
                     e -> e != target && e != caster && e.isAlive());
             boolean protectedBystander = nearby.stream().anyMatch(e ->
-                    caster.isAlliedTo(e) || e instanceof Player || e instanceof IronGolem || isMcaResident(e));
+                    caster.isAlliedTo(e) || e instanceof Player || e instanceof IronGolem || e instanceof AbstractVillager || isMcaResident(e));
             if (protectedBystander) return -1;
             long extraEnemies = nearby.stream().filter(e -> !caster.isAlliedTo(e)).count();
             areaBonus = Math.min(0.35, extraEnemies * SpellPriorityConfig.AREA_TARGET_BONUS.get());
