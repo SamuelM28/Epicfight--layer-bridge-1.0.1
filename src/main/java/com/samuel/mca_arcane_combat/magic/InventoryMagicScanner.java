@@ -13,23 +13,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Reads Iron's spell-container data from the dedicated arcane slot, MCA inventory and equipment. */
+/** Reads spell containers from the dedicated arcane slot, MCA inventory and equipment. */
 public final class InventoryMagicScanner {
     private InventoryMagicScanner() {}
     public record SpellEntry(AbstractSpell spell, int level, int inventorySlot, ItemStack sourceStack, MagicItemKind sourceKind) {}
     public record FoundItem(int slot, ItemStack stack, MagicItemKind kind, List<SpellEntry> spells) {}
     public record Snapshot(List<FoundItem> items, List<SpellEntry> spells, FoundItem staff, FoundItem spellbook) {
         public boolean hasUsableBook() { return spellbook != null && !spellbook.spells().isEmpty(); }
+        /** Only a loaded book or staff switches the resident into spell-only combat mode. */
+        public boolean hasMagicLoadout() {
+            return items.stream().anyMatch(item ->
+                    (item.kind() == MagicItemKind.SPELLBOOK || item.kind() == MagicItemKind.STAFF)
+                    && item.spells().stream().anyMatch(InventoryMagicScanner::isUsable));
+        }
         public boolean hasCombatSpell() { return spells.stream().anyMatch(InventoryMagicScanner::isOffensive); }
         public boolean hasSupportSpell() { return spells.stream().anyMatch(entry ->
                 entry.spell() != null && SpellCategoryUtil.classify(entry.spell()) == SpellCategory.SUPPORT
-                        && entry.spell().isEnabled() && entry.spell().getCastType() != CastType.NONE); }
+                        && isUsable(entry)); }
     }
 
-    private static boolean isOffensive(SpellEntry entry) {
+    private static boolean isUsable(SpellEntry entry) {
         AbstractSpell spell = entry.spell();
-        if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled() || spell.getCastType() == CastType.NONE) return false;
-        SpellCategory category = SpellCategoryUtil.classify(spell);
+        return spell != null && spell != SpellRegistry.none() && spell.isEnabled()
+                && spell.getCastType() != CastType.NONE;
+    }
+    private static boolean isOffensive(SpellEntry entry) {
+        if (!isUsable(entry)) return false;
+        SpellCategory category = SpellCategoryUtil.classify(entry.spell());
         return category != SpellCategory.SUPPORT && category != SpellCategory.UTILITY;
     }
 
@@ -72,11 +82,6 @@ public final class InventoryMagicScanner {
         return new Snapshot(List.copyOf(found), List.copyOf(spells), staff, book);
     }
 
-    public static boolean isStaffStack(ItemStack stack) {
-        FoundItem item = inspect(-1, stack);
-        return item != null && item.kind() == MagicItemKind.STAFF;
-    }
-
     private static FoundItem inspect(int slot, ItemStack stack) {
         String id = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())).toLowerCase(Locale.ROOT);
         String hierarchy = hierarchy(stack.getItem().getClass());
@@ -86,17 +91,22 @@ public final class InventoryMagicScanner {
         if (!isBook && !isStaff && !hasSpellData && !hierarchy.contains("castingitem")) return null;
         MagicItemKind kind = isBook ? MagicItemKind.SPELLBOOK : isStaff ? MagicItemKind.STAFF
                 : hasSpellData ? MagicItemKind.IMBUED_ITEM : MagicItemKind.CASTING_IMPLEMENT;
-        List<SpellEntry> spells = new ArrayList<>();
+        List<SpellEntry> entries = new ArrayList<>();
         if (hasSpellData) {
             try {
                 for (Object spellSlot : ISpellContainer.get(stack).getActiveSpells()) {
                     AbstractSpell spell = readSpell(spellSlot);
                     int level = readLevel(spellSlot);
-                    if (spell != null) spells.add(new SpellEntry(spell, Math.max(1, level), slot, stack.copy(), kind));
+                    if (spell != null) entries.add(new SpellEntry(spell, Math.max(1, level), slot, stack.copy(), kind));
                 }
             } catch (RuntimeException | LinkageError ignored) { }
         }
-        return new FoundItem(slot, stack.copy(), kind, List.copyOf(spells));
+        return new FoundItem(slot, stack.copy(), kind, List.copyOf(entries));
+    }
+
+    public static boolean isStaffStack(ItemStack stack) {
+        FoundItem item = inspect(-1, stack);
+        return item != null && item.kind() == MagicItemKind.STAFF;
     }
 
     private static AbstractSpell readSpell(Object slot) {
@@ -117,7 +127,6 @@ public final class InventoryMagicScanner {
         }
         return null;
     }
-
     private static int readLevel(Object slot) {
         if (slot == null) return 1;
         for (String name : new String[]{"getLevel", "level", "getSpellLevel"}) {
@@ -128,7 +137,6 @@ public final class InventoryMagicScanner {
         }
         return 1;
     }
-
     private static String hierarchy(Class<?> type) {
         StringBuilder result = new StringBuilder();
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
