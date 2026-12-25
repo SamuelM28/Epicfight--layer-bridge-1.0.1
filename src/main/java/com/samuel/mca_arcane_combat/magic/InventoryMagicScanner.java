@@ -13,29 +13,30 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Reads actual Iron's spell-container data from MCA's normal inventory and equipment. */
+/** Reads Iron's spell-container data from the dedicated arcane slot, MCA inventory and equipment. */
 public final class InventoryMagicScanner {
     private InventoryMagicScanner() {}
     public record SpellEntry(AbstractSpell spell, int level, int inventorySlot, ItemStack sourceStack, MagicItemKind sourceKind) {}
     public record FoundItem(int slot, ItemStack stack, MagicItemKind kind, List<SpellEntry> spells) {}
     public record Snapshot(List<FoundItem> items, List<SpellEntry> spells, FoundItem staff, FoundItem spellbook) {
         public boolean hasUsableBook() { return spellbook != null && !spellbook.spells().isEmpty(); }
-        public boolean hasCombatSpell() {
-            return spells.stream().anyMatch(entry -> {
-                AbstractSpell spell = entry.spell();
-                if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled() || spell.getCastType() == CastType.NONE) return false;
-                SpellCategory category = SpellCategoryUtil.classify(spell);
-                return category != SpellCategory.SUPPORT && category != SpellCategory.UTILITY;
-            });
-        }
+        public boolean hasCombatSpell() { return spells.stream().anyMatch(InventoryMagicScanner::isOffensive); }
+        public boolean hasSupportSpell() { return spells.stream().anyMatch(entry ->
+                entry.spell() != null && SpellCategoryUtil.classify(entry.spell()) == SpellCategory.SUPPORT
+                        && entry.spell().isEnabled() && entry.spell().getCastType() != CastType.NONE); }
+    }
+
+    private static boolean isOffensive(SpellEntry entry) {
+        AbstractSpell spell = entry.spell();
+        if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled() || spell.getCastType() == CastType.NONE) return false;
+        SpellCategory category = SpellCategoryUtil.classify(spell);
+        return category != SpellCategory.SUPPORT && category != SpellCategory.UTILITY;
     }
 
     public static Snapshot scan(Mob mob) {
         List<FoundItem> found = new ArrayList<>();
         List<SpellEntry> spells = new ArrayList<>();
         FoundItem staff = null, book = null;
-        // Dedicated Curios-like addon slot. It is stored in this resident's capability,
-        // not in MCA's inventory, so Heartstead inventory behavior remains untouched.
         SpellcasterData spellcaster = mob.getCapability(SpellcasterCapability.DATA).orElse(null);
         if (spellcaster != null && !spellcaster.getSpellbook().isEmpty()) {
             FoundItem item = inspect(-2, spellcaster.getSpellbook());
@@ -97,7 +98,7 @@ public final class InventoryMagicScanner {
                     int level = readLevel(spellSlot);
                     if (spell != null) spells.add(new SpellEntry(spell, Math.max(1, level), slot, stack.copy(), kind));
                 }
-            } catch (RuntimeException | LinkageError ignored) { /* malformed container: leave normal AI intact */ }
+            } catch (RuntimeException | LinkageError ignored) { }
         }
         return new FoundItem(slot, stack.copy(), kind, List.copyOf(spells));
     }
