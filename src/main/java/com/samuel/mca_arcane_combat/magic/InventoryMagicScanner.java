@@ -36,17 +36,15 @@ public final class InventoryMagicScanner {
         FoundItem staff = null, book = null;
         // Dedicated Curios-like addon slot. It is stored in this resident's capability,
         // not in MCA's inventory, so Heartstead inventory behavior remains untouched.
-        mob.getCapability(SpellcasterCapability.DATA).ifPresent(data -> {
-            ItemStack dedicated = data.getSpellbook();
-            if (!dedicated.isEmpty()) {
-                FoundItem item = inspect(-2, dedicated);
-                if (item != null && item.kind() == MagicItemKind.SPELLBOOK) {
-                    found.add(item);
-                    if (book == null && !item.spells().isEmpty()) book = item;
-                    spells.addAll(item.spells());
-                }
+        SpellcasterData spellcaster = mob.getCapability(SpellcasterCapability.DATA).orElse(null);
+        if (spellcaster != null && !spellcaster.getSpellbook().isEmpty()) {
+            FoundItem item = inspect(-2, spellcaster.getSpellbook());
+            if (item != null && item.kind() == MagicItemKind.SPELLBOOK) {
+                found.add(item);
+                if (book == null && !item.spells().isEmpty()) book = item;
+                spells.addAll(item.spells());
             }
-        });
+        }
         Container inventory = McaInventoryAccess.getInventory(mob);
         if (inventory != null) {
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
