@@ -14,16 +14,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 
-/** Golem Magicka-inspired selection with offensive priorities and emergency self-support. */
+/** Selects the best currently-available spell; cooldowns remain per spell in Iron's MagicData. */
 public final class SpellSelector {
     private SpellSelector() {}
     public record Choice(InventoryMagicScanner.SpellEntry entry, LivingEntity target, double score, ItemStack castingItem) {}
 
     public static Choice choose(Mob caster, LivingEntity enemy, InventoryMagicScanner.Snapshot inventory, MagicData data) {
-        if (enemy == null || !enemy.isAlive() || !caster.hasLineOfSight(enemy)) return null;
-        faceTarget(caster, enemy);
-        double enemyDistance = caster.distanceTo(enemy);
-        if (enemyDistance > SpellPriorityConfig.MAX_CAST_RANGE.get()) return null;
+        if (inventory == null || inventory.spells().isEmpty()) return null;
+        boolean enemyValid = enemy != null && enemy.isAlive() && enemy != caster && !caster.isAlliedTo(enemy);
+        if (enemyValid) faceTarget(caster, enemy);
+        double enemyDistance = enemyValid ? caster.distanceTo(enemy) : Double.MAX_VALUE;
         boolean needsHealing = caster.getHealth() <= caster.getMaxHealth() * SpellPriorityConfig.SUPPORT_HEALTH_THRESHOLD.get();
         Choice best = null;
         for (InventoryMagicScanner.SpellEntry entry : inventory.spells()) {
@@ -33,15 +33,16 @@ public final class SpellSelector {
                         || spell.getCastType() == CastType.NONE) continue;
                 SpellCategory category = SpellCategoryUtil.classify(spell);
                 boolean support = category == SpellCategory.SUPPORT;
-                if (category == SpellCategory.UTILITY || (support && !needsHealing)) continue;
-                LivingEntity spellTarget = support ? caster : enemy;
-                double distance = support ? 0.0 : enemyDistance;
-                if (!support && distance < 1.25) continue;
+                boolean healing = SpellCategoryUtil.isHealing(spell);
+                if (category == SpellCategory.UTILITY || (healing && !needsHealing)) continue;
+                if (!support && (!enemyValid || !caster.hasLineOfSight(enemy)
+                        || enemyDistance > SpellPriorityConfig.MAX_CAST_RANGE.get() || enemyDistance < 1.25)) continue;
 
+                LivingEntity spellTarget = support ? caster : enemy;
                 int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
                 float manaCost = SpellCastSession.requiredManaForCast(spell, level, caster);
                 if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
-                ItemStack focus = inventory.staff() != null ? inventory.staff().stack() : entry.sourceStack();
+                ItemStack focus = entry.sourceStack();
                 data.setPlayerCastingItem(focus.copy());
                 data.resetAdditionalCastData();
                 data.setAdditionalCastData(new TargetEntityCastData(spellTarget));
@@ -56,11 +57,10 @@ public final class SpellSelector {
                 }
                 if (!valid) continue;
                 double score = support
-                        ? 4.0 + (1.0 - caster.getHealth() / Math.max(1.0F, caster.getMaxHealth())) * 3.0 - manaCost * 0.002
-                        : score(category, level, distance, manaCost, caster, enemy);
-                if (score >= 0 && (best == null || score > best.score())) {
+                        ? (healing ? 3.5 : 2.6) + (1.0 - caster.getHealth() / Math.max(1.0F, caster.getMaxHealth())) * 2.0 - manaCost * 0.002
+                        : score(category, level, enemyDistance, manaCost, caster, enemy);
+                if (score >= 0 && (best == null || score > best.score()))
                     best = new Choice(entry, spellTarget, score, focus.copy());
-                }
             } catch (RuntimeException | LinkageError failure) {
                 data.resetAdditionalCastData();
                 data.setPlayerCastingItem(ItemStack.EMPTY);
