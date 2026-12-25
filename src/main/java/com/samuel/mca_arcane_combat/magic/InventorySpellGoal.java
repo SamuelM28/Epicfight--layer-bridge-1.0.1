@@ -115,15 +115,7 @@ public final class InventorySpellGoal extends Goal {
     }
 
     private boolean hasCombatSpell() {
-        if (snapshot == null) return false;
-        return snapshot.spells().stream().anyMatch(entry -> {
-            var spell = entry.spell();
-            if (spell == null || !spell.isEnabled()
-                    || spell == io.redspace.ironsspellbooks.api.registry.SpellRegistry.none()
-                    || spell.getCastType() == io.redspace.ironsspellbooks.api.spells.CastType.NONE) return false;
-            SpellCategory category = SpellCategoryUtil.classify(spell);
-            return category != SpellCategory.SUPPORT && category != SpellCategory.UTILITY;
-        });
+        return snapshot != null && snapshot.hasCombatSpell();
     }
 
     private void tryStartSelectedSpell() {
