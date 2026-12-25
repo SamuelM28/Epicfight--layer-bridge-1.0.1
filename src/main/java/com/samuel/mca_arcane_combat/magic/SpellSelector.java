@@ -5,7 +5,6 @@ import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -29,6 +28,7 @@ public final class SpellSelector {
 
         Choice best = null;
         for (InventoryMagicScanner.SpellEntry entry : inventory.spells()) {
+          try {
             AbstractSpell spell = entry.spell();
             if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled() || spell.getCastType() == CastType.NONE) continue;
             int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
@@ -50,7 +50,11 @@ public final class SpellSelector {
             if (!valid) continue;
 
             double score = score(spell, level, distance, manaCost, caster, target);
+            if (score < 0) continue;
             if (best == null || score > best.score()) best = new Choice(entry, target, score);
+          } catch (RuntimeException | LinkageError failure) {
+            data.resetAdditionalCastData();
+          }
         }
         return best;
     }
