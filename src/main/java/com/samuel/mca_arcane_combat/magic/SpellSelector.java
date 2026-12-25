@@ -79,7 +79,7 @@ public final class SpellSelector {
         caster.setXRot(pitch);
     }
 
-    private static double score(SpellCategory category, int level, double distance, int manaCost,
+    private static double score(SpellCategory category, int level, double distance, float manaCost,
                                Mob caster, LivingEntity target) {
         double maxRange = SpellPriorityConfig.MAX_CAST_RANGE.get();
         double preferredRange = 10.0;
