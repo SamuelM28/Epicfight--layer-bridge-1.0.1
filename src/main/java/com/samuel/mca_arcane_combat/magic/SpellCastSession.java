@@ -31,6 +31,7 @@ public final class SpellCastSession {
 
     public boolean start() {
         if (active || target == null || !target.isAlive() || !caster.hasLineOfSight(target)) return false;
+        data.setPlayerCastingItem(castingItem);
         data.resetAdditionalCastData();
         data.setAdditionalCastData(new TargetEntityCastData(target));
         try {
@@ -44,7 +45,6 @@ public final class SpellCastSession {
                 return false;
             }
             int castTime = Math.max(0, spell.getEffectiveCastTime(spellLevel, caster));
-            data.setPlayerCastingItem(castingItem);
             data.initiateCast(spell, spellLevel, castTime, CastSource.MOB, "mainhand");
             spell.onServerPreCast(caster.level(), spellLevel, caster, data);
             data.addMana(-manaCost);
