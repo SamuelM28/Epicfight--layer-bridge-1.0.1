@@ -56,7 +56,7 @@ public final class InventoryMagicScanner {
                 found.add(item);
                 if (item.kind() == MagicItemKind.STAFF && staff == null) staff = item;
                 if (item.kind() == MagicItemKind.SPELLBOOK && book == null && !item.spells().isEmpty()) book = item;
-                if (item.kind() == MagicItemKind.SPELLBOOK) spells.addAll(item.spells());
+                if (item.kind() == MagicItemKind.SPELLBOOK || item.kind() == MagicItemKind.STAFF || item.kind() == MagicItemKind.IMBUED_ITEM) spells.addAll(item.spells());
             }
         }
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
@@ -66,12 +66,8 @@ public final class InventoryMagicScanner {
             if (item == null) continue;
             if (item.kind() == MagicItemKind.STAFF && staff == null) staff = item;
             if (item.kind() == MagicItemKind.SPELLBOOK && book == null && !item.spells().isEmpty()) book = item;
-            if (item.kind() == MagicItemKind.SPELLBOOK) spells.addAll(item.spells());
-        }
-        if (spells.isEmpty()) {
-            for (FoundItem item : found) {
-                if (item.kind() == MagicItemKind.IMBUED_ITEM || item.kind() == MagicItemKind.STAFF) spells.addAll(item.spells());
-            }
+            if (item.kind() == MagicItemKind.SPELLBOOK || item.kind() == MagicItemKind.STAFF || item.kind() == MagicItemKind.IMBUED_ITEM) spells.addAll(item.spells());
+            found.add(item);
         }
         return new Snapshot(List.copyOf(found), List.copyOf(spells), staff, book);
     }
