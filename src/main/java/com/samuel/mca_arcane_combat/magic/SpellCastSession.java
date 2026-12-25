@@ -57,12 +57,12 @@ public final class SpellCastSession {
 
     public boolean tick() {
         if (!active) return false;
-        if (!caster.isAlive() || caster.isRemoved() || !target.isAlive() || !caster.hasLineOfSight(target)
-                || spell.shouldAIStopCasting(spellLevel, caster, target)) {
-            cancel();
-            return false;
-        }
         try {
+            if (!caster.isAlive() || caster.isRemoved() || !target.isAlive() || !caster.hasLineOfSight(target)
+                    || spell.shouldAIStopCasting(spellLevel, caster, target)) {
+                cancel();
+                return false;
+            }
             spell.onServerCastTick(caster.level(), spellLevel, caster, data);
             data.handleCastDuration();
             if (data.getCastDurationRemaining() <= 0) finish(false);
