@@ -1,0 +1,185 @@
+package com.samuel.mca_arcane_combat.magic;
+
+import com.samuel.mca_arcane_combat.McaArcaneCombat;
+import com.samuel.mca_arcane_combat.network.ArcaneNetwork;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+
+/** Server-authoritative friendly duels. No MCA hearts, bounty, or guard alert is touched. */
+@Mod.EventBusSubscriber(modid = McaArcaneCombat.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class DuelManager {
+    private static final Map<UUID, Session> BY_RESIDENT = new HashMap<>();
+    private static final Map<UUID, Session> BY_PLAYER = new HashMap<>();
+    private static final int MAX_DURATION_TICKS = 20 * 60;
+
+    private DuelManager() {}
+
+    public static boolean isDuelingResident(Entity entity) {
+        return entity != null && BY_RESIDENT.containsKey(entity.getUUID());
+    }
+
+    public static void startFromCommandHandler(Object handler, ServerPlayer player) {
+        Mob resident = findResident(handler);
+        if (resident == null || !SpellcasterCapability.isMcaResident(resident)) {
+            player.sendSystemMessage(Component.literal("No se pudo iniciar el duelo con este residente."));
+            return;
+        }
+        start(player, resident);
+    }
+
+    public static void start(ServerPlayer player, Mob resident) {
+        if (player.level().isClientSide || resident.level() != player.level()
+                || !resident.isAlive() || !player.isAlive()
+                || resident.distanceToSqr(player) > 64.0D
+                || resident.isBaby() || resident.isAlliedTo(player)) {
+            player.sendSystemMessage(Component.literal("No se puede iniciar el duelo ahora."));
+            return;
+        }
+        if (BY_RESIDENT.containsKey(resident.getUUID()) || BY_PLAYER.containsKey(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("Ya hay un duelo en curso."));
+            return;
+        }
+
+        Session session = new Session(resident.getUUID(), player.getUUID(), player.getServer().getTickCount());
+        BY_RESIDENT.put(resident.getUUID(), session);
+        BY_PLAYER.put(player.getUUID(), session);
+        resident.setTarget(player);
+        resident.getNavigation().stop();
+        player.sendSystemMessage(Component.literal("¡Duelo amistoso iniciado! Ninguno de los dos morirá."));
+        resident.sendSystemMessage(Component.literal("")); // no-op placeholder: entity has no chat API
+    }
+
+    @SubscribeEvent
+    public static void onLivingHurt(LivingHurtEvent event) {
+        Entity victim = event.getEntity();
+        Entity attacker = event.getSource().getEntity();
+
+        if (victim instanceof Mob resident) {
+            Session session = BY_RESIDENT.get(resident.getUUID());
+            if (session != null) {
+                if (attacker instanceof ServerPlayer player && session.player.equals(player.getUUID())) {
+                    float lethalThreshold = Math.max(0.0F, resident.getHealth() - 1.0F);
+                    if (event.getAmount() >= lethalThreshold) {
+                        event.setCanceled(true);
+                        resident.setHealth(1.0F);
+                        finish(session, resident, player, true);
+                    }
+                } else {
+                    // Environmental damage and third-party attacks cannot interfere with the duel.
+                    event.setCanceled(true);
+                }
+            }
+        }
+
+        if (victim instanceof ServerPlayer player) {
+            Session session = BY_PLAYER.get(player.getUUID());
+            if (session != null && attacker instanceof Mob resident
+                    && session.resident.equals(resident.getUUID())) {
+                float lethalThreshold = Math.max(0.0F, player.getHealth() - 1.0F);
+                if (event.getAmount() >= lethalThreshold) {
+                    event.setCanceled(true);
+                    player.setHealth(1.0F);
+                    finish(session, resident, player, false);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || BY_RESIDENT.isEmpty()) return;
+        Iterator<Session> iterator = BY_RESIDENT.values().iterator();
+        while (iterator.hasNext()) {
+            Session session = iterator.next();
+            if (event.getServer().getTickCount() - session.startedAt > MAX_DURATION_TICKS) {
+                iterator.remove();
+                BY_PLAYER.remove(session.player);
+                Entity entity = event.getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD) == null
+                        ? null : event.getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD).getEntity(session.resident);
+                if (entity instanceof Mob mob) clearTarget(mob);
+            }
+        }
+    }
+
+    private static void finish(Session session, Mob resident, ServerPlayer player, boolean playerWon) {
+        BY_RESIDENT.remove(session.resident);
+        clearTarget(resident);
+        if (playerWon) {
+            resident.setHealth(resident.getMaxHealth());
+            player.sendSystemMessage(Component.literal("¡Has ganado el duelo! Elige tu recompensa."));
+            ArcaneNetwork.openDuelReward(player);
+        } else {
+            BY_PLAYER.remove(session.player);
+            player.sendSystemMessage(Component.literal("El residente ha ganado el duelo. ¡Buen combate!"));
+        }
+    }
+
+    public static void claimReward(ServerPlayer player, String itemId) {
+        Session session = BY_PLAYER.get(player.getUUID());
+        if (session == null || !session.residentWonByPlayer) {
+            player.sendSystemMessage(Component.literal("No tienes una recompensa de duelo pendiente."));
+            return;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(itemId);
+        if (id == null) return;
+        Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+        if (item == null || item == net.minecraft.world.item.Items.AIR) return;
+        ItemStack reward = new ItemStack(item);
+        if (!player.getInventory().add(reward)) player.drop(reward, false);
+        BY_PLAYER.remove(player.getUUID());
+        player.sendSystemMessage(Component.literal("Recompensa recibida: ").append(item.getDescription()));
+    }
+
+    private static void clearTarget(Mob resident) {
+        resident.setTarget(null);
+        resident.getNavigation().stop();
+        for (String getter : new String[]{"getBrain", "getMCABrain"}) {
+            try {
+                Object brain = resident.getClass().getMethod(getter).invoke(resident);
+                brain.getClass().getMethod("eraseMemory", net.minecraft.world.entity.ai.memory.MemoryModuleType.class)
+                        .invoke(brain, net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET);
+            } catch (ReflectiveOperationException | LinkageError ignored) { }
+        }
+    }
+
+    private static Mob findResident(Object handler) {
+        for (Class<?> type = handler.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField("entity");
+                field.setAccessible(true);
+                Object value = field.get(handler);
+                return value instanceof Mob mob ? mob : null;
+            } catch (ReflectiveOperationException ignored) { }
+        }
+        return null;
+    }
+
+    private static final class Session {
+        private final UUID resident;
+        private final UUID player;
+        private final int startedAt;
+        private boolean residentWonByPlayer = true;
+        private Session(UUID resident, UUID player, int startedAt) {
+            this.resident = resident;
+            this.player = player;
+            this.startedAt = startedAt;
+        }
+    }
+}
