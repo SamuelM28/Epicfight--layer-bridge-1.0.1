@@ -63,6 +63,7 @@ public final class SpellCastSession {
         if (!active) return false;
         try {
             if (!caster.isAlive() || caster.isRemoved() || !target.isAlive() || !caster.hasLineOfSight(target)
+                    || caster.distanceTo(target) > SpellPriorityConfig.MAX_CAST_RANGE.get()
                     || spell.shouldAIStopCasting(spellLevel, caster, target)) {
                 cancel();
                 return false;
