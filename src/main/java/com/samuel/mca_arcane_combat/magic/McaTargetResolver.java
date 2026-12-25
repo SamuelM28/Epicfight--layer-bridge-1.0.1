@@ -6,23 +6,31 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import java.lang.reflect.Method;
 import java.util.Optional;
 
-/** Reads MCA guard brain's ATTACK_TARGET without linking to MCA's changing package names. */
+/** Reads the vanilla Brain ATTACK_TARGET used by MCA guards, then falls back to Mob#getTarget. */
 public final class McaTargetResolver {
     private McaTargetResolver() {}
 
     public static LivingEntity target(Mob mob) {
+        // MCA's combat walk/restore logic reads ATTACK_TARGET from the vanilla Brain,
+        // not from its separate VillagerBrain wrapper.
+        LivingEntity brainTarget = readBrainTarget(mob, "getBrain");
+        if (brainTarget != null) return brainTarget;
+        brainTarget = readBrainTarget(mob, "getMCABrain");
+        if (brainTarget != null) return brainTarget;
+        return mob.getTarget();
+    }
+
+    private static LivingEntity readBrainTarget(Mob mob, String getterName) {
         try {
-            Method brainGetter = mob.getClass().getMethod("getMCABrain");
+            Method brainGetter = mob.getClass().getMethod(getterName);
             Object brain = brainGetter.invoke(mob);
             Method memoryGetter = brain.getClass().getMethod("getMemory", MemoryModuleType.class);
             Object result = memoryGetter.invoke(brain, MemoryModuleType.ATTACK_TARGET);
             if (result instanceof Optional<?> optional && optional.orElse(null) instanceof LivingEntity living) {
                 return living;
             }
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            // Some MCA builds expose the target only through the vanilla Mob target field.
-        }
-        return mob.getTarget();
+        } catch (ReflectiveOperationException | LinkageError ignored) { }
+        return null;
     }
 
     public static boolean isGuard(Mob mob) {
