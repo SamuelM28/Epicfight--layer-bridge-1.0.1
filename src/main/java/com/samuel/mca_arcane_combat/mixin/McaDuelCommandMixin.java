@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = {
         "forge.net.conczin.mca.entity.interaction.VillagerCommandHandler",
+        "net.conczin.mca.entity.interaction.VillagerCommandHandler",
         "net.mca.entity.interaction.VillagerCommandHandler"
 }, remap = false)
 public abstract class McaDuelCommandMixin {
