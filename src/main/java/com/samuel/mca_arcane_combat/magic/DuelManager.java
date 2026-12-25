@@ -45,7 +45,7 @@ public final class DuelManager {
     }
 
     public static void start(ServerPlayer player, Mob resident) {
-        if (player.level().isClientSide || resident.level() != player.level()
+        if (!SpellcasterCapability.isMcaResident(resident) || player.level().isClientSide || resident.level() != player.level()
                 || !resident.isAlive() || !player.isAlive()
                 || resident.distanceToSqr(player) > 64.0D
                 || (resident instanceof net.minecraft.world.entity.AgeableMob ageable && ageable.isBaby())
@@ -162,8 +162,8 @@ public final class DuelManager {
     private static void finish(Session session, Mob resident, ServerPlayer player, boolean playerWon) {
         BY_RESIDENT.remove(session.resident);
         clearTarget(resident);
+        resident.setHealth(resident.getMaxHealth());
         if (playerWon) {
-            resident.setHealth(resident.getMaxHealth());
             player.sendSystemMessage(Component.literal("¡Has ganado el duelo! Elige tu recompensa."));
             ArcaneNetwork.openDuelReward(player);
         } else {
