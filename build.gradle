@@ -8,6 +8,7 @@ plugins {
 group = 'com.samuel.mca_arcane_combat'
 version = mod_version
 base { archivesName = 'mca-arcane-combat' }
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
@@ -24,12 +25,28 @@ minecraft {
     }
 }
 
-repositories { maven { url = 'https://www.cursemaven.com' } }
+repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://code.redspace.io/releases' }
+    maven { url = 'https://api.modrinth.com/maven' }
+}
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    implementation fg.deobf('curse.maven:minecraft-comes-alive-reborn-535291:10547953')
-    implementation fg.deobf('curse.maven:irons-spells-n-spellbooks-855414:10427296')
+
+    // Compile against Iron's stable API; the player must install the full mod normally.
+    compileOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}:api")
+    runtimeOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
+    runtimeOnly fg.deobf("io.redspace:irons_lib:${irons_lib_version}")
 }
 
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("META-INF/mods.toml") {
+        expand "version": project.version
+    }
+}
