@@ -4,16 +4,16 @@ license="MIT"
 
 [[mods]]
 modId="mca_arcane_combat"
-version="${file.jarVersion}"
+version="${version}"
 displayName="MCA Arcane Combat"
 description='''
-Teaches MCA Reborn combatants to use Iron's Spells 'n Spellbooks items from their normal inventory.
+Adds inventory-driven Iron's Spells combat to MCA Reborn guards without replacing MCA or Heartstead schedules.
 '''
 
 [[dependencies.mca_arcane_combat]]
 modId="forge"
 mandatory=true
-versionRange="[47,)"
+versionRange="[47.4.0,)"
 ordering="NONE"
 side="BOTH"
 
@@ -34,7 +34,7 @@ side="BOTH"
 [[dependencies.mca_arcane_combat]]
 modId="irons_spellbooks"
 mandatory=true
-versionRange="[3.16.0,)"
+versionRange="[1.20.1-3.15.0,1.20.1-3.17.0)"
 ordering="AFTER"
 side="BOTH"
 
