@@ -12,6 +12,7 @@ public final class SpellPriorityConfig {
     public static final ForgeConfigSpec.DoubleValue MANA_COST_WEIGHT;
     public static final ForgeConfigSpec.DoubleValue LEVEL_WEIGHT;
     public static final ForgeConfigSpec.DoubleValue AREA_TARGET_BONUS;
+    public static final ForgeConfigSpec.DoubleValue SUPPORT_HEALTH_THRESHOLD;
     public static final ForgeConfigSpec.DoubleValue MAX_MANA;
     public static final ForgeConfigSpec.DoubleValue MANA_REGEN_PER_SECOND;
 
@@ -32,6 +33,8 @@ public final class SpellPriorityConfig {
                 .defineInRange("level_weight", 0.08, 0.0, 1.0);
         AREA_TARGET_BONUS = builder.comment("Score bonus for each additional hostile near the main target.")
                 .defineInRange("area_target_bonus", 0.09, 0.0, 1.0);
+        SUPPORT_HEALTH_THRESHOLD = builder.comment("Resident uses healing/support spells below this fraction of maximum health.")
+                .defineInRange("support_health_threshold", 0.65, 0.1, 0.95);
         builder.pop();
         builder.push("npc_resources");
         MAX_MANA = builder.defineInRange("max_mana", 100.0, 10.0, 10000.0);
@@ -39,6 +42,5 @@ public final class SpellPriorityConfig {
         builder.pop();
         SPEC = builder.build();
     }
-
     private SpellPriorityConfig() {}
 }
