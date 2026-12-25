@@ -38,7 +38,6 @@ public final class DuelRewardScreen extends Screen {
                 .filter(item -> query.isEmpty()
                         || item.getDescription().getString().toLowerCase(Locale.ROOT).contains(query)
                         || BuiltInRegistries.ITEM.getKey(item).toString().toLowerCase(Locale.ROOT).contains(query))
-                .limit(2000)
                 .toList();
         scroll = Math.min(scroll, Math.max(0, filtered.size() - 8));
     }
