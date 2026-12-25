@@ -48,7 +48,8 @@ public final class DuelManager {
         if (player.level().isClientSide || resident.level() != player.level()
                 || !resident.isAlive() || !player.isAlive()
                 || resident.distanceToSqr(player) > 64.0D
-                || resident.isBaby() || resident.isAlliedTo(player)) {
+                || (resident instanceof net.minecraft.world.entity.AgeableMob ageable && ageable.isBaby())
+                || resident.isAlliedTo(player)) {
             player.sendSystemMessage(Component.literal("No se puede iniciar el duelo ahora."));
             return;
         }
@@ -63,7 +64,6 @@ public final class DuelManager {
         resident.setTarget(player);
         resident.getNavigation().stop();
         player.sendSystemMessage(Component.literal("¡Duelo amistoso iniciado! Ninguno de los dos morirá."));
-        resident.sendSystemMessage(Component.literal("")); // no-op placeholder: entity has no chat API
     }
 
     @SubscribeEvent
