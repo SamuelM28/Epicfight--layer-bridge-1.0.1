@@ -29,17 +29,16 @@ repositories {
     mavenCentral()
     maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
     maven { url = 'https://maven.minecraftforge.net/' }
-    maven { url = 'https://code.redspace.io/releases' }
-    maven { url = 'https://api.modrinth.com/maven' }
+    maven { url = 'https://cursemaven.com' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // Compile against the pinned Iron's build for its public API and mob-casting hooks; the mod is never bundled.
-    compileOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
-    runtimeOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
-    runtimeOnly fg.deobf("io.redspace:irons_lib:${irons_lib_version}")
+    compileOnly fg.deobf("curse.maven:irons-spells-n-spellbooks-855414:${irons_spells_file}")
+    runtimeOnly fg.deobf("curse.maven:irons-spells-n-spellbooks-855414:${irons_spells_file}")
+    runtimeOnly fg.deobf("curse.maven:irons-lib-1492763:${irons_lib_file}")
 
     // Forge supplies the Mixin runtime; compile against its annotations for the MCA IMagicEntity bridge.
     compileOnly 'org.spongepowered:mixin:0.8.5'
