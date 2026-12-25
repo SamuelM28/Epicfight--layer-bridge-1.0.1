@@ -154,7 +154,7 @@ public final class InventorySpellGoal extends Goal {
         if (inventory == null) return;
         int slot = snapshot.staff().slot();
         ItemStack staff = inventory.getItem(slot);
-        if (staff.isEmpty()) return;
+        if (staff.isEmpty() || !InventoryMagicScanner.isStaffStack(staff)) return;
         ItemStack oldMain = mob.getMainHandItem().copy();
         inventory.setItem(slot, oldMain);
         mob.setItemSlot(EquipmentSlot.MAINHAND, staff.copy());
