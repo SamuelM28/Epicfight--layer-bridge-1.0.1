@@ -12,12 +12,13 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.ItemStack;
 
 /** Golem Magicka-inspired selection: category, range, mana, cooldown, validity and AoE context. */
 public final class SpellSelector {
     private SpellSelector() {}
 
-    public record Choice(InventoryMagicScanner.SpellEntry entry, LivingEntity target, double score) {}
+    public record Choice(InventoryMagicScanner.SpellEntry entry, LivingEntity target, double score, ItemStack castingItem) {}
 
     public static Choice choose(Mob caster, LivingEntity target, InventoryMagicScanner.Snapshot inventory,
                                 MagicData data) {
@@ -55,7 +56,11 @@ public final class SpellSelector {
 
                 double score = score(category, level, distance, manaCost, caster, target);
                 if (score < 0) continue;
-                if (best == null || score > best.score()) best = new Choice(entry, target, score);
+                if (best == null || score > best.score()) {
+                    ItemStack focus = inventory.staff() != null ? inventory.staff().stack()
+                            : inventory.spellbook() != null ? inventory.spellbook().stack() : entry.sourceStack();
+                    best = new Choice(entry, target, score, focus.copy());
+                }
             } catch (RuntimeException | LinkageError failure) {
                 data.resetAdditionalCastData();
             }
