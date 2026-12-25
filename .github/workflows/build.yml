@@ -1,62 +1,23 @@
-name: Build mod
-
+name: Build MCA Arcane Combat
 on:
   push:
+    branches: [mca-arcane-combat]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v3
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.1.1
-
-      - name: Restore project sources
-        run: base64 -d .project-source.tar.gz.b64 | tar -xz
-
-      - name: Fix pose rotation and compile compatibility
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("src/main/java/com/tiago/efbridge/BridgeLayer.java")
-          s = p.read_text()
-          s = s.replace("(LivingEntityPatch) patch", "(yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch<net.minecraft.client.player.AbstractClientPlayer>) (Object) patch")
-          p.write_text(s)
-
-          p = Path("src/main/java/com/tiago/efbridge/PoseBinder.java")
-          s = p.read_text()
-          old = """        Matrix3f r = new Matrix3f(s.m00, s.m01, s.m02, s.m10, s.m11, s.m12, s.m20, s.m21, s.m22);"""
-          new = """        // Remove scale from a COPY of the skinning matrix before extracting rotation.
-          // OpenMatrix4f.removeScale is available in Epic Fight 20.14.17; JOML Matrix3f.normalize is not.
-          OpenMatrix4f rotation = OpenMatrix4f.removeScale(s, null);
-          Matrix3f r = new Matrix3f(rotation.m00, rotation.m01, rotation.m02,
-                  rotation.m10, rotation.m11, rotation.m12,
-                  rotation.m20, rotation.m21, rotation.m22);"""
-          if old not in s:
-              raise SystemExit("PoseBinder rotation block not found; refusing to build an unpatched jar")
-          s = s.replace(old, new)
-          s = s.replace("        r.normalize();", "")
-          if "v.getEulerAnglesZYX(euler);" not in s:
-              raise SystemExit("Euler ZYX conversion missing; refusing to build")
-          p.write_text(s)
-
-          p = Path("build.gradle")
-          s = p.read_text().replace("version = '1.1.0'", "version = '1.1.1'")
-          p.write_text(s)
-          PY
-
+          gradle-version: '8.1.1'
       - name: Build
         run: gradle build --no-daemon --stacktrace
-
       - uses: actions/upload-artifact@v4
         with:
-          name: epicfight_layer_bridge
+          name: mca-arcane-combat
           path: build/libs/*.jar
