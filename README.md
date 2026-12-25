@@ -3,7 +3,7 @@
 Forge addon targeting Minecraft 1.20.1.
 
 ## Target environment
-- Forge 47.4.16
+- Forge 47.4.23
 - MCA Reborn 7.7.6+
 - Heartstead (latest Forge 1.20.1 release; optional)
 - Iron's Spells 'n Spellbooks 1.20.1-3.16.3
@@ -14,16 +14,18 @@ Forge addon targeting Minecraft 1.20.1.
 - Reads real Iron's ISpellContainer data from spellbooks and imbued items; extracts the actual registered spell and stored level from each slot.
 - Detects Iron's staff/casting implement classes independently from the spellbook.
 - Persistent per-resident Iron's MagicData, mana regeneration, and cooldown ticking.
-- MCA guard target resolution from getMCABrain().getMemory(ATTACK_TARGET), with vanilla target fallback.
+- MCA resident target resolution from getMCABrain().getMemory(ATTACK_TARGET), with vanilla target fallback.
+- Mixin bridge implementing Iron's IMagicEntity on MCA residents, so Iron's mob spell code resolves the same persistent MagicData capability.
 - Spell-first AI goal: if at least one inventory spell passes Iron's own pre-cast checks, it takes priority over the melee goal. If no spell can be cast (empty book, invalid target, out of range, cooldown, or insufficient mana), the goal yields and the original MCA/Heartstead combat AI can use the sword.
 - Native Iron's mob cast lifecycle (CastSource.MOB), including pre-cast, cast duration/channel ticks, effect execution, mana cost, and spell cooldown.
 - Staff swap into main hand when a staff is present in the resident's normal inventory; the previous main-hand item is moved into the staff's inventory slot rather than discarded.
+- Golem Magicka-inspired spell categories and configurable priority weights for range, mana cost, spell level, AoE radius, and nearby-target bonus. Values are in the common config file.
 
 ## Design constraints
 The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It adds a lightweight combat goal to MCA residents, regardless of profession. It activates only when the resident already has a valid hostile target and an inventory spell passes Iron's pre-cast checks. The goal owns MOVE/LOOK only while an actual usable spell is selected; otherwise it yields to the existing AI.
 
 ## Build
-Java 17, Gradle 8.1.1. Iron's API and runtime are resolved from the official Redspace Maven repository. Third-party mod JARs are not bundled.
+Java 17, Gradle 8.1.1. Iron's 1.20.1-3.16.3 build and Iron's Lib 2.4.0 are resolved from the official Redspace Maven repository. Third-party mod JARs are not bundled.
 
 ## Verification status
 Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.3 before it should be treated as a release build.
