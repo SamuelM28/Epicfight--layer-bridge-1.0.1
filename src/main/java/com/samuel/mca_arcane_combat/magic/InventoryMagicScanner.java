@@ -55,6 +55,11 @@ public final class InventoryMagicScanner {
         return new Snapshot(List.copyOf(found), List.copyOf(spells), staff, book);
     }
 
+    public static boolean isStaffStack(ItemStack stack) {
+        FoundItem item = inspect(-1, stack);
+        return item != null && item.kind() == MagicItemKind.STAFF;
+    }
+
     private static FoundItem inspect(int slot, ItemStack stack) {
         String id = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())).toLowerCase(Locale.ROOT);
         String hierarchy = hierarchy(stack.getItem().getClass());
