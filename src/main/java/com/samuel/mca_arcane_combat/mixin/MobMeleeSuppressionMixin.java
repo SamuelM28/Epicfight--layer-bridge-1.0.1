@@ -23,6 +23,8 @@ public abstract class MobMeleeSuppressionMixin {
         if (attacker.level().isClientSide || !SpellcasterCapability.isMcaResident(attacker)) return;
         if (!(target instanceof LivingEntity livingTarget) || !livingTarget.isAlive()) return;
         if (attacker.isAlliedTo(livingTarget)) return;
+        // Do not block a spell implementation that applies its final hit through doHurtTarget.
+        if (attacker.getCapability(SpellcasterCapability.DATA).map(data -> data.magic().isCasting()).orElse(false)) return;
 
         LivingEntity currentTarget = McaTargetResolver.target(attacker);
         if (currentTarget != livingTarget) return;
