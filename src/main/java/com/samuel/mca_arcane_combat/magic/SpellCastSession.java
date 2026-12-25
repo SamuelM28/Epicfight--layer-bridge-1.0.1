@@ -5,12 +5,11 @@ import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 
-/** Drives Iron's native mob-cast lifecycle, including charge/channel ticks and mana/cooldown costs. */
+/** Drives Iron's server cast lifecycle with Golem Magicka-style pulse costs for channelled spells. */
 public final class SpellCastSession {
     private final Mob caster;
     private final LivingEntity target;
@@ -18,7 +17,10 @@ public final class SpellCastSession {
     private final int spellLevel;
     private final MagicData data;
     private final ItemStack castingItem;
+    private final float manaPerPulse;
+    private final int cooldownTicks;
     private boolean active;
+    private boolean continuousPulseFired;
 
     public SpellCastSession(Mob caster, SpellSelector.Choice choice, MagicData data) {
         this.caster = caster;
@@ -27,6 +29,20 @@ public final class SpellCastSession {
         this.spellLevel = Math.max(spell.getMinLevel(), Math.min(choice.entry().level(), spell.getMaxLevel()));
         this.data = data;
         this.castingItem = choice.castingItem() == null ? ItemStack.EMPTY : choice.castingItem().copy();
+        int recasts = Math.max(1, spell.getRecastCount(1, caster));
+        float cost = spell.getManaCost(spellLevel) / (float) recasts;
+        if (spell.getCastType() == CastType.CONTINUOUS) {
+            cost *= Math.max(1, spell.getCastTime(spellLevel) / 10);
+        }
+        this.manaPerPulse = cost;
+        this.cooldownTicks = Math.max(1, spell.getSpellCooldown() / recasts);
+    }
+
+    public static float requiredManaForCast(AbstractSpell spell, int level, LivingEntity caster) {
+        int recasts = Math.max(1, spell.getRecastCount(1, caster));
+        float cost = spell.getManaCost(level) / (float) recasts;
+        if (spell.getCastType() == CastType.CONTINUOUS) cost *= Math.max(1, spell.getCastTime(level) / 10);
+        return cost;
     }
 
     public boolean start() {
@@ -35,22 +51,14 @@ public final class SpellCastSession {
         data.resetAdditionalCastData();
         data.setAdditionalCastData(new TargetEntityCastData(target));
         try {
-            if (!spell.checkPreCastConditions(caster.level(), spellLevel, caster, data)) {
-                data.resetAdditionalCastData();
-                data.setPlayerCastingItem(ItemStack.EMPTY);
-                return false;
-            }
-            int manaCost = spell.getManaCost(spellLevel);
-            if (data.getMana() < manaCost || data.getPlayerCooldowns().isOnCooldown(spell)) {
-                data.resetAdditionalCastData();
-                data.setPlayerCastingItem(ItemStack.EMPTY);
+            if (!spell.checkPreCastConditions(caster.level(), spellLevel, caster, data)
+                    || data.getMana() < manaPerPulse || data.getPlayerCooldowns().isOnCooldown(spell)) {
+                clearCastingContext();
                 return false;
             }
             int castTime = Math.max(0, spell.getEffectiveCastTime(spellLevel, caster));
             data.initiateCast(spell, spellLevel, castTime, CastSource.MOB, "mainhand");
             spell.onServerPreCast(caster.level(), spellLevel, caster, data);
-            data.addMana(-manaCost);
-            data.getPlayerCooldowns().addCooldown(spell, Math.max(1, spell.getSpellCooldown()));
             caster.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             active = true;
             if (castTime <= 0 || spell.getCastType() == CastType.INSTANT) finish(false);
@@ -72,6 +80,16 @@ public final class SpellCastSession {
             }
             spell.onServerCastTick(caster.level(), spellLevel, caster, data);
             data.handleCastDuration();
+
+            if (spell.getCastType() == CastType.CONTINUOUS && caster.tickCount % 10 == 0) {
+                if (data.getMana() < manaPerPulse) {
+                    finish(false);
+                    return false;
+                }
+                data.addMana(-manaPerPulse);
+                spell.onCast(caster.level(), spellLevel, caster, CastSource.MOB, data);
+                continuousPulseFired = true;
+            }
             if (data.getCastDurationRemaining() <= 0) finish(false);
             return active;
         } catch (RuntimeException | LinkageError failure) {
@@ -82,24 +100,35 @@ public final class SpellCastSession {
 
     private void finish(boolean cancelled) {
         try {
-            if (!cancelled) spell.onCast(caster.level(), spellLevel, caster, CastSource.MOB, data);
+            if (!cancelled) {
+                if (spell.getCastType() != CastType.CONTINUOUS || !continuousPulseFired) {
+                    if (data.getMana() < manaPerPulse) {
+                        cancelled = true;
+                    } else {
+                        data.addMana(-manaPerPulse);
+                        spell.onCast(caster.level(), spellLevel, caster, CastSource.MOB, data);
+                    }
+                }
+                if (!cancelled) data.getPlayerCooldowns().addCooldown(spell, cooldownTicks);
+            }
             spell.onServerCastComplete(caster.level(), spellLevel, caster, data, cancelled);
         } catch (RuntimeException | LinkageError failure) {
             data.resetCastingState();
         } finally {
-            data.resetAdditionalCastData();
-            data.setPlayerCastingItem(ItemStack.EMPTY);
+            clearCastingContext();
             active = false;
         }
     }
 
+    private void clearCastingContext() {
+        data.resetAdditionalCastData();
+        data.setPlayerCastingItem(ItemStack.EMPTY);
+        data.resetCastingState();
+    }
+
     public void cancel() {
         if (active) finish(true);
-        else {
-            data.resetCastingState();
-            data.resetAdditionalCastData();
-            data.setPlayerCastingItem(ItemStack.EMPTY);
-        }
+        else clearCastingContext();
     }
 
     public boolean isActive() { return active; }
