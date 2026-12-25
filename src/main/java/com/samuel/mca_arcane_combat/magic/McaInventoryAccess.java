@@ -2,19 +2,20 @@ package com.samuel.mca_arcane_combat.magic;
 
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
-import java.lang.reflect.Method;
+import com.samuel.mca_arcane_combat.mixin.McaInventoryAccessor;
 
-/** MCA resident inventory adapter; reflection isolates MCA's Forge package layout. */
+/**
+ * Accesses MCA's actual resident inventory through a Mixin accessor.
+ * Reflection by the Mojmap name "getInventory" is unsafe in Forge production,
+ * where vanilla members are remapped to SRG names.
+ */
 public final class McaInventoryAccess {
     private McaInventoryAccess() {}
+
     public static Container getInventory(Mob mob) {
-        if (mob == null) return null;
-        try {
-            Method method = mob.getClass().getMethod("getInventory");
-            Object value = method.invoke(mob);
-            return value instanceof Container container ? container : null;
-        } catch (ReflectiveOperationException | LinkageError ignored) {
-            return null;
+        if (mob instanceof McaInventoryAccessor accessor) {
+            return accessor.mcaArcane$getInventory();
         }
+        return null;
     }
 }
