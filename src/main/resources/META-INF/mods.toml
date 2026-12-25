@@ -7,7 +7,7 @@ modId="mca_arcane_combat"
 version="${version}"
 displayName="MCA Arcane Combat"
 description='''
-Adds inventory-driven Iron's Spells combat to MCA Reborn guards without replacing MCA or Heartstead schedules.
+Adds inventory-driven Iron's Spells combat to MCA Reborn residents without replacing MCA or Heartstead schedules.
 '''
 
 [[dependencies.mca_arcane_combat]]
