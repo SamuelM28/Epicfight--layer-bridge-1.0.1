@@ -1,60 +1,87 @@
 package com.samuel.mca_arcane_combat.magic;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
-import net.minecraft.world.item.ItemStack;
+import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
+import io.redspace.ironsspellbooks.api.spells.SpellData;
+import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.core.registries.BuiltInRegistries;
-
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Inventory-level detector kept independent from MCA and Heartstead AI classes.
- * The final entity adapter will pass the NPC's ordinary inventory/container here.
- */
+/** Reads actual Iron's spell-container data from MCA's normal inventory and equipment. */
 public final class InventoryMagicScanner {
     private InventoryMagicScanner() {}
+    public record SpellEntry(AbstractSpell spell, int level, int inventorySlot, ItemStack sourceStack, MagicItemKind sourceKind) {}
+    public record FoundItem(int slot, ItemStack stack, MagicItemKind kind, List<SpellEntry> spells) {}
+    public record Snapshot(List<FoundItem> items, List<SpellEntry> spells, FoundItem staff, FoundItem spellbook) {
+        public boolean hasUsableBook() { return spellbook != null && !spellbook.spells().isEmpty(); }
+    }
 
-    public record FoundMagicItem(int slot, ItemStack stack, MagicItemKind kind) {}
-
-    public static List<FoundMagicItem> scan(Container inventory) {
-        List<FoundMagicItem> found = new ArrayList<>();
-        if (inventory == null) return found;
-
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
+    public static Snapshot scan(Mob mob) {
+        List<FoundItem> found = new ArrayList<>();
+        List<SpellEntry> spells = new ArrayList<>();
+        FoundItem staff = null, book = null;
+        Container inventory = McaInventoryAccess.getInventory(mob);
+        if (inventory != null) {
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                if (stack.isEmpty()) continue;
+                FoundItem item = inspect(slot, stack);
+                if (item == null) continue;
+                found.add(item);
+                if (item.kind() == MagicItemKind.STAFF && staff == null) staff = item;
+                if (item.kind() == MagicItemKind.SPELLBOOK && book == null && !item.spells().isEmpty()) book = item;
+                if (item.kind() == MagicItemKind.SPELLBOOK) spells.addAll(item.spells());
+            }
+        }
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
+            ItemStack stack = mob.getItemBySlot(slot);
             if (stack.isEmpty()) continue;
-            MagicItemKind kind = classify(stack);
-            if (kind != null) found.add(new FoundMagicItem(slot, stack.copy(), kind));
+            FoundItem item = inspect(-1, stack);
+            if (item == null) continue;
+            if (item.kind() == MagicItemKind.STAFF && staff == null) staff = item;
+            if (item.kind() == MagicItemKind.SPELLBOOK && book == null && !item.spells().isEmpty()) book = item;
+            if (item.kind() == MagicItemKind.SPELLBOOK) spells.addAll(item.spells());
         }
-        return found;
+        if (spells.isEmpty()) {
+            for (FoundItem item : found) {
+                if (item.kind() == MagicItemKind.IMBUED_ITEM || item.kind() == MagicItemKind.STAFF) spells.addAll(item.spells());
+            }
+        }
+        return new Snapshot(List.copyOf(found), List.copyOf(spells), staff, book);
     }
 
-    /** Uses registry id and class hierarchy names to avoid hard-linking to unstable item internals. */
-    public static MagicItemKind classify(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
-        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        String registryId = id == null ? "" : id.toString().toLowerCase(Locale.ROOT);
-        String classNames = classHierarchy(stack.getItem().getClass());
-
-        if (classNames.contains("spellbook") || registryId.contains("spell_book") || registryId.contains("spellbook")) {
-            return MagicItemKind.SPELLBOOK;
+    private static FoundItem inspect(int slot, ItemStack stack) {
+        String id = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())).toLowerCase(Locale.ROOT);
+        String hierarchy = hierarchy(stack.getItem().getClass());
+        boolean isBook = hierarchy.contains("spellbook") || id.contains("spellbook") || id.contains("spell_book");
+        boolean isStaff = hierarchy.contains("staffitem") || id.contains("staff");
+        boolean hasSpellData = ISpellContainer.isSpellContainer(stack);
+        if (!isBook && !isStaff && !hasSpellData && !hierarchy.contains("castingitem")) return null;
+        MagicItemKind kind = isBook ? MagicItemKind.SPELLBOOK : isStaff ? MagicItemKind.STAFF
+                : hasSpellData ? MagicItemKind.IMBUED_ITEM : MagicItemKind.CASTING_IMPLEMENT;
+        List<SpellEntry> spells = new ArrayList<>();
+        if (hasSpellData) {
+            try {
+                for (SpellData data : ISpellContainer.get(stack).getActiveSpells()) {
+                    AbstractSpell spell = data.getSpell();
+                    if (spell != null) spells.add(new SpellEntry(spell, Math.max(1, data.getLevel()), slot, stack.copy(), kind));
+                }
+            } catch (RuntimeException | LinkageError ignored) { /* malformed container: leave normal AI intact */ }
         }
-        if (classNames.contains("staffitem") || classNames.contains("staff_item") || registryId.contains("staff")) {
-            return MagicItemKind.STAFF;
-        }
-        if (classNames.contains("castingitem") || classNames.contains("casting_item")) {
-            return MagicItemKind.OTHER_CASTING_ITEM;
-        }
-        return null;
+        return new FoundItem(slot, stack.copy(), kind, List.copyOf(spells));
     }
 
-    private static String classHierarchy(Class<?> type) {
-        StringBuilder names = new StringBuilder();
+    private static String hierarchy(Class<?> type) {
+        StringBuilder result = new StringBuilder();
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            names.append(current.getSimpleName().toLowerCase(Locale.ROOT)).append(' ');
+            result.append(current.getSimpleName().toLowerCase(Locale.ROOT)).append(' ');
+            for (Class<?> iface : current.getInterfaces()) result.append(iface.getSimpleName().toLowerCase(Locale.ROOT)).append(' ');
         }
-        return names.toString();
+        return result.toString();
     }
 }
