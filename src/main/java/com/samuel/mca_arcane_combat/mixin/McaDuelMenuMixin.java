@@ -22,6 +22,8 @@ import java.lang.reflect.Method;
         "net.mca.client.gui.AbstractDynamicScreen"
 }, remap = false)
 public abstract class McaDuelMenuMixin {
+    @Shadow protected int width;
+    @Shadow protected int height;
     @Shadow protected abstract <T extends GuiEventListener & Renderable & NarratableEntry> T addRenderableWidget(T widget);
 
     @Inject(method = "setLayout", at = @At("TAIL"), remap = false)
