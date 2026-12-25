@@ -6,7 +6,6 @@
   "refmap": "mca_arcane_combat.refmap.json",
   "mixins": [
     "McaVillagerMagicMixin",
-    "McaInventoryAccessor",
     "McaVillagerMagicLegacyMixin",
     "MobMeleeSuppressionMixin"
   ],
