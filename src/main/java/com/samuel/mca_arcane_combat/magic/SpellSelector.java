@@ -42,6 +42,9 @@ public final class SpellSelector {
                 if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
 
                 // Iron's native pre-cast validator is the final authority on whether this NPC can cast it.
+                ItemStack focus = inventory.staff() != null ? inventory.staff().stack()
+                        : inventory.spellbook() != null ? inventory.spellbook().stack() : entry.sourceStack();
+                data.setPlayerCastingItem(focus.copy());
                 data.resetAdditionalCastData();
                 data.setAdditionalCastData(new TargetEntityCastData(target));
                 boolean valid;
@@ -51,14 +54,13 @@ public final class SpellSelector {
                     valid = false;
                 } finally {
                     data.resetAdditionalCastData();
+                    data.setPlayerCastingItem(ItemStack.EMPTY);
                 }
                 if (!valid) continue;
 
                 double score = score(category, level, distance, manaCost, caster, target);
                 if (score < 0) continue;
                 if (best == null || score > best.score()) {
-                    ItemStack focus = inventory.staff() != null ? inventory.staff().stack()
-                            : inventory.spellbook() != null ? inventory.spellbook().stack() : entry.sourceStack();
                     best = new Choice(entry, target, score, focus.copy());
                 }
             } catch (RuntimeException | LinkageError failure) {
