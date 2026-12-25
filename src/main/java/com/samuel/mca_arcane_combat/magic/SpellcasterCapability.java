@@ -38,9 +38,25 @@ public final class SpellcasterCapability {
     }
 
     public static boolean isMcaResident(Entity entity) {
+        if (entity == null) return false;
         ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-        return id != null && "mca".equals(id.getNamespace())
-                && ("male_villager".equals(id.getPath()) || "female_villager".equals(id.getPath()));
+        if (id != null && "mca".equals(id.getNamespace())
+                && ("male_villager".equals(id.getPath()) || "female_villager".equals(id.getPath()))) {
+            return true;
+        }
+
+        // Heartstead can provide its own entity type while extending MCA's resident class.
+        // Walk the Java hierarchy rather than accepting every entity in the heartstead
+        // namespace, so unrelated Heartstead creatures never receive villager AI.
+        for (Class<?> type = entity.getClass(); type != null; type = type.getSuperclass()) {
+            String name = type.getName();
+            if ("net.conczin.mca.entity.VillagerEntityMCA".equals(name)
+                    || "forge.net.conczin.mca.entity.VillagerEntityMCA".equals(name)
+                    || name.endsWith(".VillagerEntityMCA")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final class Provider implements ICapabilitySerializable<CompoundTag> {
