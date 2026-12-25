@@ -26,6 +26,8 @@ minecraft {
 }
 
 repositories {
+    mavenCentral()
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url = 'https://code.redspace.io/releases' }
     maven { url = 'https://api.modrinth.com/maven' }
@@ -38,6 +40,9 @@ dependencies {
     compileOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}:api")
     runtimeOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
     runtimeOnly fg.deobf("io.redspace:irons_lib:${irons_lib_version}")
+
+    // Forge supplies the Mixin runtime; compile against its annotations for the MCA IMagicEntity bridge.
+    compileOnly 'org.spongepowered:mixin:0.8.5'
 }
 
 tasks.withType(JavaCompile).configureEach {
