@@ -5,15 +5,12 @@ import net.minecraft.nbt.CompoundTag;
 
 /** Per-resident mana and cooldown state, persisted with Forge capability data. */
 public final class SpellcasterData {
-    private static final float STARTING_MANA = 100.0F;
-    private static final float MAX_MANA = 100.0F;
-    private static final float REGEN_PER_SECOND = 4.0F;
     private MagicData magicData = createMagicData();
     private int regenTicker;
 
     private static MagicData createMagicData() {
         MagicData data = new MagicData(true);
-        data.setMana(STARTING_MANA);
+        data.setMana((float) SpellPriorityConfig.MAX_MANA.get());
         return data;
     }
     public MagicData magic() { return magicData; }
@@ -22,7 +19,7 @@ public final class SpellcasterData {
         magicData.getPlayerCooldowns().tick(1);
         if (++regenTicker >= 20) {
             regenTicker = 0;
-            magicData.setMana(Math.min(MAX_MANA, magicData.getMana() + REGEN_PER_SECOND));
+            magicData.setMana(Math.min((float) SpellPriorityConfig.MAX_MANA.get(), magicData.getMana() + (float) SpellPriorityConfig.MANA_REGEN_PER_SECOND.get()));
         }
     }
 
