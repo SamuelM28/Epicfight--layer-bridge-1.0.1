@@ -1,6 +1,7 @@
 package com.samuel.mca_arcane_combat.mixin;
 
 import com.samuel.mca_arcane_combat.magic.DuelManager;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class McaDuelFriendMixin {
     @Inject(method = "isFriend", at = @At("HEAD"), cancellable = true, remap = false)
     private void mcaArcane$treatPlayerAsFriendDuringDuel(EntityType<?> type, CallbackInfoReturnable<Boolean> cir) {
-        if (type == EntityType.PLAYER && DuelManager.isDuelingResident((Object) this)) {
+        if (type == EntityType.PLAYER && DuelManager.isDuelingResident((Entity) (Object) this)) {
             cir.setReturnValue(true);
         }
     }
