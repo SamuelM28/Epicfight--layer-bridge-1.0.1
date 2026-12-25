@@ -4,7 +4,7 @@ import io.redspace.ironsspellbooks.api.magic.MagicData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 
-/** Per-resident spellbook slot, mana and cooldown state. */
+/** Per-resident spellbook slot, mana and persistent Iron's cooldown state. */
 public final class SpellcasterData {
     private MagicData magicData = createMagicData();
     private ItemStack spellbook = ItemStack.EMPTY;
@@ -43,6 +43,7 @@ public final class SpellcasterData {
     public void save(CompoundTag tag) {
         tag.putFloat("Mana", magicData.getMana());
         tag.putInt("RegenTicker", regenTicker);
+        tag.put("SpellCooldowns", magicData.getPlayerCooldowns().saveNBTData());
         if (!spellbook.isEmpty()) tag.put("ArcaneSlot", spellbook.save(new CompoundTag()));
         else tag.remove("ArcaneSlot");
     }
@@ -51,6 +52,9 @@ public final class SpellcasterData {
         magicData = createMagicData();
         if (tag.contains("Mana")) magicData.setMana(tag.getFloat("Mana"));
         regenTicker = tag.getInt("RegenTicker");
+        if (tag.contains("SpellCooldowns", 9)) {
+            magicData.getPlayerCooldowns().loadNBTData(tag.getList("SpellCooldowns", 10));
+        }
         spellbook = tag.contains("ArcaneSlot", 10) ? ItemStack.of(tag.getCompound("ArcaneSlot")) : ItemStack.EMPTY;
     }
 }
