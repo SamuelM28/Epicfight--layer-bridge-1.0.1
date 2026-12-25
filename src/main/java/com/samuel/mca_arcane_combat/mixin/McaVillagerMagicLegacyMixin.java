@@ -8,12 +8,10 @@ import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.capabilities.magic.SyncedSpellData;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 /**
@@ -27,8 +25,6 @@ public abstract class McaVillagerMagicLegacyMixin implements IMagicEntity {
     @Unique private AbstractSpell mcaArcane$activeSpell;
     @Unique private int mcaArcane$activeLevel;
     @Unique private boolean mcaArcane$usedSingleAttack;
-
-    @Shadow public abstract ItemStack getItemBySlot(EquipmentSlot slot);
 
     @Unique
     private LivingEntity mcaArcane$self() { return (LivingEntity) (Object) this; }
