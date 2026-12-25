@@ -3,6 +3,8 @@ package com.samuel.mca_arcane_combat.magic;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastType;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -19,6 +21,14 @@ public final class InventoryMagicScanner {
     public record FoundItem(int slot, ItemStack stack, MagicItemKind kind, List<SpellEntry> spells) {}
     public record Snapshot(List<FoundItem> items, List<SpellEntry> spells, FoundItem staff, FoundItem spellbook) {
         public boolean hasUsableBook() { return spellbook != null && !spellbook.spells().isEmpty(); }
+        public boolean hasCombatSpell() {
+            return spells.stream().anyMatch(entry -> {
+                AbstractSpell spell = entry.spell();
+                if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled() || spell.getCastType() == CastType.NONE) return false;
+                SpellCategory category = SpellCategoryUtil.classify(spell);
+                return category != SpellCategory.SUPPORT && category != SpellCategory.UTILITY;
+            });
+        }
     }
 
     public static Snapshot scan(Mob mob) {
