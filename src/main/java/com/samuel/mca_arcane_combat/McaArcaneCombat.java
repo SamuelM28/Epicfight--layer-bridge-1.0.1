@@ -17,6 +17,6 @@ public final class McaArcaneCombat {
     public McaArcaneCombat() {
         SpellcasterCapability.register(FMLJavaModLoadingContext.get().getModEventBus());
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SpellPriorityConfig.SPEC);
-        LOGGER.info("MCA Arcane Combat loaded: inventory-driven Iron's spellcasting enabled for MCA guards.");
+        LOGGER.info("MCA Arcane Combat loaded: inventory-driven Iron's spellcasting enabled for MCA residents carrying spellbooks or staffs.");
     }
 }
