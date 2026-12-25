@@ -6,7 +6,7 @@ Forge addon targeting Minecraft 1.20.1.
 - Forge 47.4.16
 - MCA Reborn 7.7.6+
 - Heartstead (latest Forge 1.20.1 release; optional)
-- Iron's Spells 'n Spellbooks 1.20.1-3.16.5
+- Iron's Spells 'n Spellbooks 1.20.1-3.16.3
 - No Curios dependency in this addon
 
 ## Implemented in this branch
@@ -26,4 +26,4 @@ The addon does not change MCA professions, does not require the mage profession,
 Java 17, Gradle 8.1.1. Iron's API and runtime are resolved from the official Redspace Maven repository. Third-party mod JARs are not bundled.
 
 ## Verification status
-Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.5 before it should be treated as a release build.
+Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.3 before it should be treated as a release build.
