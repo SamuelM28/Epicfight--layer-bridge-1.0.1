@@ -25,7 +25,7 @@ Forge addon targeting Minecraft 1.20.1.
 The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It adds a lightweight combat goal to MCA residents, regardless of profession. It activates only when the resident already has a valid hostile target and an inventory spell passes Iron's pre-cast checks. The goal owns MOVE/LOOK only while an actual usable spell is selected; otherwise it yields to the existing AI.
 
 ## Build
-Java 17, Gradle 8.1.1. Iron's 1.20.1-3.16.3 build and Iron's Lib 2.4.0 are resolved from the official Redspace Maven repository. Third-party mod JARs are not bundled.
+Java 17, Gradle 8.1.1. Iron's Spells 3.16.3 (Curse Maven file 8680180) and Iron's Lib 2.4.0 (Curse Maven file 9687937) are resolved from Curse Maven; neither is bundled in the addon JAR. Third-party mod JARs are not bundled.
 
 ## Verification status
 Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.3 before it should be treated as a release build.
