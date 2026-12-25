@@ -37,11 +37,13 @@ public final class SpellCastSession {
         try {
             if (!spell.checkPreCastConditions(caster.level(), spellLevel, caster, data)) {
                 data.resetAdditionalCastData();
+                data.setPlayerCastingItem(ItemStack.EMPTY);
                 return false;
             }
             int manaCost = spell.getManaCost(spellLevel);
             if (data.getMana() < manaCost || data.getPlayerCooldowns().isOnCooldown(spell)) {
                 data.resetAdditionalCastData();
+                data.setPlayerCastingItem(ItemStack.EMPTY);
                 return false;
             }
             int castTime = Math.max(0, spell.getEffectiveCastTime(spellLevel, caster));
