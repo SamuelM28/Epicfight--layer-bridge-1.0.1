@@ -105,17 +105,58 @@ public final class DuelManager {
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || BY_RESIDENT.isEmpty()) return;
+        int now = event.getServer().getTickCount();
         Iterator<Session> iterator = BY_RESIDENT.values().iterator();
         while (iterator.hasNext()) {
             Session session = iterator.next();
-            if (event.getServer().getTickCount() - session.startedAt > MAX_DURATION_TICKS) {
+            Mob resident = findResident(event.getServer(), session.resident);
+            ServerPlayer player = event.getServer().getPlayerList().getPlayer(session.player);
+            if (resident == null || player == null || !resident.isAlive() || !player.isAlive()
+                    || resident.level() != player.level()) {
                 iterator.remove();
                 BY_PLAYER.remove(session.player);
-                Entity entity = event.getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD) == null
-                        ? null : event.getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD).getEntity(session.resident);
-                if (entity instanceof Mob mob) clearTarget(mob);
+                if (resident != null) clearTarget(resident);
+                continue;
+            }
+            if (now - session.startedAt > MAX_DURATION_TICKS) {
+                iterator.remove();
+                BY_PLAYER.remove(session.player);
+                clearTarget(resident);
+                player.sendSystemMessage(Component.literal("El duelo ha terminado por tiempo."));
+                continue;
+            }
+
+            resident.setTarget(player);
+            setBrainTarget(resident, player);
+            boolean spellGoalRunning = resident.goalSelector.getAvailableGoals().stream()
+                    .anyMatch(wrapped -> wrapped.getGoal() instanceof InventorySpellGoal && wrapped.isRunning());
+            double distance = resident.distanceToSqr(player);
+            if (!spellGoalRunning && distance > 6.25D) {
+                resident.getNavigation().moveTo(player, 1.0D);
+            } else if (!spellGoalRunning && distance <= 6.25D && now - session.lastMeleeTick >= 20) {
+                session.lastMeleeTick = now;
+                resident.doHurtTarget(player);
             }
         }
+    }
+
+    private static void setBrainTarget(Mob resident, ServerPlayer player) {
+        for (String getter : new String[]{"getBrain", "getMCABrain"}) {
+            try {
+                Object brain = resident.getClass().getMethod(getter).invoke(resident);
+                brain.getClass().getMethod("setMemory",
+                        net.minecraft.world.entity.ai.memory.MemoryModuleType.class, Object.class)
+                        .invoke(brain, net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET, player);
+            } catch (ReflectiveOperationException | LinkageError ignored) { }
+        }
+    }
+
+    private static Mob findResident(net.minecraft.server.MinecraftServer server, UUID id) {
+        for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(id);
+            if (entity instanceof Mob mob) return mob;
+        }
+        return null;
     }
 
     private static void finish(Session session, Mob resident, ServerPlayer player, boolean playerWon) {
@@ -176,6 +217,7 @@ public final class DuelManager {
         private final UUID player;
         private final int startedAt;
         private boolean residentWonByPlayer = true;
+        private int lastMeleeTick = Integer.MIN_VALUE / 2;
         private Session(UUID resident, UUID player, int startedAt) {
             this.resident = resident;
             this.player = player;
