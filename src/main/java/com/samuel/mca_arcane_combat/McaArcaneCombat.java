@@ -1,8 +1,10 @@
 package com.samuel.mca_arcane_combat;
 
-import net.minecraftforge.fml.common.Mod;
-import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
+import com.samuel.mca_arcane_combat.magic.SpellcasterCapability;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import org.slf4j.Logger;
 
 @Mod(McaArcaneCombat.MOD_ID)
 public final class McaArcaneCombat {
@@ -10,6 +12,7 @@ public final class McaArcaneCombat {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public McaArcaneCombat() {
-        LOGGER.info("MCA Arcane Combat initialized. Inventory-driven spell combat is being prepared.");
+        SpellcasterCapability.register(FMLJavaModLoadingContext.get().getModEventBus());
+        LOGGER.info("MCA Arcane Combat loaded: inventory-driven Iron's spellcasting enabled for MCA guards.");
     }
 }
