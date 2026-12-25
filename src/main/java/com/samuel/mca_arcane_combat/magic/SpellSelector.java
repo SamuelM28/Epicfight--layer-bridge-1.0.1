@@ -14,39 +14,37 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 
-/** Golem Magicka-inspired selection: category, range, mana, cooldown, validity and AoE context. */
+/** Golem Magicka-inspired selection with offensive priorities and emergency self-support. */
 public final class SpellSelector {
     private SpellSelector() {}
-
     public record Choice(InventoryMagicScanner.SpellEntry entry, LivingEntity target, double score, ItemStack castingItem) {}
 
-    public static Choice choose(Mob caster, LivingEntity target, InventoryMagicScanner.Snapshot inventory,
-                                MagicData data) {
-        if (target == null || !target.isAlive() || !caster.hasLineOfSight(target)) return null;
-        faceTarget(caster, target);
-        double distance = caster.distanceTo(target);
-        if (distance < 1.25 || distance > SpellPriorityConfig.MAX_CAST_RANGE.get()) return null;
-
+    public static Choice choose(Mob caster, LivingEntity enemy, InventoryMagicScanner.Snapshot inventory, MagicData data) {
+        if (enemy == null || !enemy.isAlive() || !caster.hasLineOfSight(enemy)) return null;
+        faceTarget(caster, enemy);
+        double enemyDistance = caster.distanceTo(enemy);
+        if (enemyDistance > SpellPriorityConfig.MAX_CAST_RANGE.get()) return null;
+        boolean needsHealing = caster.getHealth() <= caster.getMaxHealth() * SpellPriorityConfig.SUPPORT_HEALTH_THRESHOLD.get();
         Choice best = null;
         for (InventoryMagicScanner.SpellEntry entry : inventory.spells()) {
             try {
                 AbstractSpell spell = entry.spell();
                 if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled()
                         || spell.getCastType() == CastType.NONE) continue;
-
                 SpellCategory category = SpellCategoryUtil.classify(spell);
-                if (category == SpellCategory.SUPPORT || category == SpellCategory.UTILITY) continue;
+                boolean support = category == SpellCategory.SUPPORT;
+                if (category == SpellCategory.UTILITY || (support && !needsHealing)) continue;
+                LivingEntity spellTarget = support ? caster : enemy;
+                double distance = support ? 0.0 : enemyDistance;
+                if (!support && distance < 1.25) continue;
 
                 int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
                 int manaCost = spell.getManaCost(level);
                 if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
-
-                // Iron's native pre-cast validator is the final authority on whether this NPC can cast it.
-                ItemStack focus = inventory.staff() != null ? inventory.staff().stack()
-                        : entry.sourceStack();
+                ItemStack focus = inventory.staff() != null ? inventory.staff().stack() : entry.sourceStack();
                 data.setPlayerCastingItem(focus.copy());
                 data.resetAdditionalCastData();
-                data.setAdditionalCastData(new TargetEntityCastData(target));
+                data.setAdditionalCastData(new TargetEntityCastData(spellTarget));
                 boolean valid;
                 try {
                     valid = spell.checkPreCastConditions(caster.level(), level, caster, data);
@@ -57,14 +55,15 @@ public final class SpellSelector {
                     data.setPlayerCastingItem(ItemStack.EMPTY);
                 }
                 if (!valid) continue;
-
-                double score = score(category, level, distance, manaCost, caster, target);
-                if (score < 0) continue;
-                if (best == null || score > best.score()) {
-                    best = new Choice(entry, target, score, focus.copy());
+                double score = support
+                        ? 4.0 + (1.0 - caster.getHealth() / Math.max(1.0F, caster.getMaxHealth())) * 3.0 - manaCost * 0.002
+                        : score(category, level, distance, manaCost, caster, enemy);
+                if (score >= 0 && (best == null || score > best.score())) {
+                    best = new Choice(entry, spellTarget, score, focus.copy());
                 }
             } catch (RuntimeException | LinkageError failure) {
                 data.resetAdditionalCastData();
+                data.setPlayerCastingItem(ItemStack.EMPTY);
             }
         }
         return best;
@@ -85,10 +84,7 @@ public final class SpellSelector {
         double maxRange = SpellPriorityConfig.MAX_CAST_RANGE.get();
         double preferredRange = 10.0;
         switch (category) {
-            case MELEE -> {
-                maxRange = 5.5;
-                preferredRange = SpellPriorityConfig.MELEE_PREFERRED_RANGE.get();
-            }
+            case MELEE -> { maxRange = 5.5; preferredRange = SpellPriorityConfig.MELEE_PREFERRED_RANGE.get(); }
             case PROJECTILE -> preferredRange = SpellPriorityConfig.RANGED_PREFERRED_RANGE.get();
             case AREA -> preferredRange = Math.min(12.0, SpellPriorityConfig.RANGED_PREFERRED_RANGE.get());
             case CONTROL -> preferredRange = 12.0;
@@ -96,12 +92,10 @@ public final class SpellSelector {
             default -> { }
         }
         if (distance > maxRange) return -1;
-
         double rangeScore = 1.0 - Math.min(1.0, Math.abs(distance - preferredRange) / maxRange);
         double manaScore = 1.0 / (1.0 + manaCost * SpellPriorityConfig.MANA_COST_WEIGHT.get());
         double levelScore = Math.min(1.0, level * SpellPriorityConfig.LEVEL_WEIGHT.get());
         double areaBonus = 0.0;
-
         if (category == SpellCategory.AREA) {
             var nearby = target.level().getEntitiesOfClass(LivingEntity.class,
                     target.getBoundingBox().inflate(SpellPriorityConfig.AREA_RADIUS.get()),
