@@ -10,7 +10,7 @@ public final class SpellcasterData {
 
     private static MagicData createMagicData() {
         MagicData data = new MagicData(true);
-        data.setMana((float) SpellPriorityConfig.MAX_MANA.get());
+        data.setMana(SpellPriorityConfig.MAX_MANA.get().floatValue());
         return data;
     }
     public MagicData magic() { return magicData; }
@@ -19,23 +19,18 @@ public final class SpellcasterData {
         magicData.getPlayerCooldowns().tick(1);
         if (++regenTicker >= 20) {
             regenTicker = 0;
-            magicData.setMana(Math.min((float) SpellPriorityConfig.MAX_MANA.get(), magicData.getMana() + (float) SpellPriorityConfig.MANA_REGEN_PER_SECOND.get()));
+            magicData.setMana(Math.min((float) SpellPriorityConfig.MAX_MANA.get(), magicData.getMana() + SpellPriorityConfig.MANA_REGEN_PER_SECOND.get().floatValue()));
         }
     }
 
     public void save(CompoundTag tag) {
-        CompoundTag magic = new CompoundTag();
-        magicData.saveNBTData(magic);
-        tag.put("MagicData", magic);
+        tag.putFloat("Mana", magicData.getMana());
         tag.putInt("RegenTicker", regenTicker);
     }
 
     public void load(CompoundTag tag) {
-        if (tag.contains("MagicData")) {
-            magicData = new MagicData(true);
-            magicData.loadNBTData(tag.getCompound("MagicData"));
-            if (magicData.isCasting()) magicData.resetCastingState();
-        }
+        magicData = createMagicData();
+        if (tag.contains("Mana")) magicData.setMana(tag.getFloat("Mana"));
         regenTicker = tag.getInt("RegenTicker");
     }
 }
