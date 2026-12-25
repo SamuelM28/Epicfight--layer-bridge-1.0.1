@@ -36,7 +36,7 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // Compile against Iron's stable API; the player must install the full mod normally.
+    // Compile against the pinned Iron's build for its public API and mob-casting hooks; the mod is never bundled.
     compileOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
     runtimeOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
     runtimeOnly fg.deobf("io.redspace:irons_lib:${irons_lib_version}")
