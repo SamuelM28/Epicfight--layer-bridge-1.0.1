@@ -49,7 +49,8 @@ public final class ArcaneNetwork {
         CHANNEL.messageBuilder(OpenDuelRewardPacket.class, 3)
                 .encoder((msg, buf) -> {})
                 .decoder(buf -> new OpenDuelRewardPacket())
-                .consumerMainThread((msg, ctx) -> {
+                .consumerMainThread((msg, contextSupplier) -> {
+                    NetworkEvent.Context ctx = contextSupplier.get();
                     ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                             () -> () -> com.samuel.mca_arcane_combat.client.DuelClientHandler.openRewardScreen()));
                     ctx.setPacketHandled(true);
