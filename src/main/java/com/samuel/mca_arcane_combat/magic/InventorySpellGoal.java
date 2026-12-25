@@ -30,7 +30,7 @@ public final class InventorySpellGoal extends Goal {
     @Override
     public boolean canUse() {
         if (!mob.isAlive() || mob.isNoAi() || mob.level().isClientSide) return false;
-        if (mob.getCapability(SpellcasterCapability.DATA).isEmpty()) return false;
+        if (mob.getCapability(SpellcasterCapability.DATA).isPresent()) return false;
         target = McaTargetResolver.target(mob);
         if (!validTarget(target)) return false;
         refreshInventoryIfNeeded();
