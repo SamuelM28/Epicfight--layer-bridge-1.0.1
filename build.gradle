@@ -37,7 +37,7 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // Compile against Iron's stable API; the player must install the full mod normally.
-    compileOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}:api")
+    compileOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
     runtimeOnly fg.deobf("io.redspace:irons_spellbooks:${irons_spells_version}")
     runtimeOnly fg.deobf("io.redspace:irons_lib:${irons_lib_version}")
 
