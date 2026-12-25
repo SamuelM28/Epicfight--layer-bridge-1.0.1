@@ -43,7 +43,7 @@ public final class SpellSelector {
 
                 // Iron's native pre-cast validator is the final authority on whether this NPC can cast it.
                 ItemStack focus = inventory.staff() != null ? inventory.staff().stack()
-                        : inventory.spellbook() != null ? inventory.spellbook().stack() : entry.sourceStack();
+                        : entry.sourceStack();
                 data.setPlayerCastingItem(focus.copy());
                 data.resetAdditionalCastData();
                 data.setAdditionalCastData(new TargetEntityCastData(target));
