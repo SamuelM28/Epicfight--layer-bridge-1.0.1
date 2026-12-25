@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 @Pseudo
 @Mixin(targets = {
         "forge.net.conczin.mca.client.gui.AbstractDynamicScreen",
+        "net.conczin.mca.client.gui.AbstractDynamicScreen",
         "net.mca.client.gui.AbstractDynamicScreen"
 }, remap = false)
 public abstract class McaDuelMenuMixin {
