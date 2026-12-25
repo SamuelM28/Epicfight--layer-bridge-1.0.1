@@ -41,6 +41,7 @@ public abstract class McaDuelMenuMixin {
                 Object entity = asEntity.invoke(villager);
                 int entityId = (int) entity.getClass().getMethod("getId").invoke(entity);
                 ArcaneNetwork.requestDuel(entityId);
+                getClass().getMethod("close").invoke(this);
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 // A failed UI lookup must not interfere with MCA's own interaction menu.
             }
