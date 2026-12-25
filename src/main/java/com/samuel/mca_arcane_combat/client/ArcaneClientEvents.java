@@ -4,17 +4,17 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.samuel.mca_arcane_combat.McaArcaneCombat;
 import com.samuel.mca_arcane_combat.magic.SpellcasterCapability;
 import com.samuel.mca_arcane_combat.menu.ArcaneMenuRegistry;
-import com.samuel.mca_arcane_combat.client.ResidentSpellbookScreen;
 import com.samuel.mca_arcane_combat.network.ArcaneNetwork;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.client.event.RegisterMenuScreensEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = McaArcaneCombat.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -24,8 +24,9 @@ public final class ArcaneClientEvents {
     private ArcaneClientEvents() {}
 
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent event) { event.register(OPEN_SLOT); }
-    @SubscribeEvent public static void registerScreens(RegisterMenuScreensEvent event) {
-        event.register(ArcaneMenuRegistry.RESIDENT_SPELLBOOK.get(), ResidentSpellbookScreen::new);
+
+    @SubscribeEvent public static void clientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> MenuScreens.register(ArcaneMenuRegistry.RESIDENT_SPELLBOOK.get(), ResidentSpellbookScreen::new));
     }
 
     @Mod.EventBusSubscriber(modid = McaArcaneCombat.MOD_ID, value = Dist.CLIENT)
