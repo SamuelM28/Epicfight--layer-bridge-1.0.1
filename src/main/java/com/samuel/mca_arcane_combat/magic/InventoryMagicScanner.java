@@ -1,7 +1,6 @@
 package com.samuel.mca_arcane_combat.magic;
 
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
-import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
@@ -82,7 +81,7 @@ public final class InventoryMagicScanner {
         List<SpellEntry> spells = new ArrayList<>();
         if (hasSpellData) {
             try {
-                for (SpellData data : ISpellContainer.get(stack).getActiveSpells()) {
+                for (var data : ISpellContainer.get(stack).getActiveSpells()) {
                     AbstractSpell spell = data.getSpell();
                     if (spell != null) spells.add(new SpellEntry(spell, Math.max(1, data.getLevel()), slot, stack.copy(), kind));
                 }
