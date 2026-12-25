@@ -43,7 +43,7 @@ public final class SpellcasterCapability {
         if (event.getEntity() instanceof Mob mob && isMcaResident(mob) && !mob.isNoAi()) {
             synchronized (GOAL_ATTACHED) {
                 if (GOAL_ATTACHED.add(mob)) {
-                    mob.goalSelector.addGoal(1, new InventorySpellGoal(mob));
+                    mob.goalSelector.addGoal(3, new InventorySpellGoal(mob));
                     McaArcaneCombat.LOGGER.debug("Attached arcane combat goal to MCA resident {}", mob.getUUID());
                 }
             }
