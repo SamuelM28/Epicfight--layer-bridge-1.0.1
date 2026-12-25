@@ -34,7 +34,8 @@ public final class SpellSelector {
             int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
             int manaCost = spell.getManaCost(level);
             if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
-            // Offensive guard AI never aims a self/ally utility spell at its hostile target.\n            if (isDefensiveOrUtility(spell)) continue;
+            // Offensive combat selection never aims self/ally utility spells at a hostile target.
+            if (isDefensiveOrUtility(spell)) continue;
 
             // Let the spell's own pre-cast validation decide whether this NPC/target combination works.
             data.resetAdditionalCastData();
