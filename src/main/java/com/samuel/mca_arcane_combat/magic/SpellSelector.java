@@ -97,11 +97,17 @@ public final class SpellSelector {
         double levelScore = Math.min(1.0, level * SpellPriorityConfig.LEVEL_WEIGHT.get());
         double areaBonus = 0.0;
         if (category == SpellCategory.AREA) {
+            // Never choose an area spell whose primary target is itself protected.
+            // Players and MCA/Heartstead residents remain protected even when hostile.
+            if (target instanceof Player || target instanceof IronGolem
+                    || target instanceof AbstractVillager || isMcaResident(target)
+                    || caster.isAlliedTo(target)) return -1;
             var nearby = target.level().getEntitiesOfClass(LivingEntity.class,
                     target.getBoundingBox().inflate(SpellPriorityConfig.AREA_RADIUS.get()),
                     e -> e != target && e != caster && e.isAlive());
             boolean protectedBystander = nearby.stream().anyMatch(e ->
-                    caster.isAlliedTo(e) || e instanceof Player || e instanceof IronGolem || e instanceof AbstractVillager || isMcaResident(e));
+                    caster.isAlliedTo(e) || e instanceof Player || e instanceof IronGolem
+                            || e instanceof AbstractVillager || isMcaResident(e));
             if (protectedBystander) return -1;
             long extraEnemies = nearby.stream().filter(e -> !caster.isAlliedTo(e)).count();
             areaBonus = Math.min(0.35, extraEnemies * SpellPriorityConfig.AREA_TARGET_BONUS.get());
