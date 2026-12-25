@@ -30,19 +30,17 @@ public final class SpellCastSession {
         this.data = data;
         this.castingItem = choice.castingItem() == null ? ItemStack.EMPTY : choice.castingItem().copy();
         int recasts = Math.max(1, spell.getRecastCount(1, caster));
-        float cost = spell.getManaCost(spellLevel) / (float) recasts;
-        if (spell.getCastType() == CastType.CONTINUOUS) {
-            cost *= Math.max(1, spell.getCastTime(spellLevel) / 10);
-        }
-        this.manaPerPulse = cost;
+        // Continuous casts pay one normal spell-cost pulse every 10 ticks.
+        // Multiplying by duration here would charge the entire channel cost on
+        // every pulse and drain mana quadratically with channel length.
+        this.manaPerPulse = spell.getManaCost(spellLevel) / (float) recasts;
         this.cooldownTicks = Math.max(1, spell.getSpellCooldown() / recasts);
     }
 
     public static float requiredManaForCast(AbstractSpell spell, int level, LivingEntity caster) {
         int recasts = Math.max(1, spell.getRecastCount(1, caster));
-        float cost = spell.getManaCost(level) / (float) recasts;
-        if (spell.getCastType() == CastType.CONTINUOUS) cost *= Math.max(1, spell.getCastTime(level) / 10);
-        return cost;
+        // Match the amount actually deducted by each continuous-cast pulse.
+        return spell.getManaCost(level) / (float) recasts;
     }
 
     public boolean start() {
