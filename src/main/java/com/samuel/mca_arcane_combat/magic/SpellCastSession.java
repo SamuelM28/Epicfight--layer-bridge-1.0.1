@@ -8,6 +8,7 @@ import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 
 /** Drives Iron's native mob-cast lifecycle, including charge/channel ticks and mana/cooldown costs. */
 public final class SpellCastSession {
@@ -16,6 +17,7 @@ public final class SpellCastSession {
     private final AbstractSpell spell;
     private final int spellLevel;
     private final MagicData data;
+    private final ItemStack castingItem;
     private boolean active;
 
     public SpellCastSession(Mob caster, SpellSelector.Choice choice, MagicData data) {
@@ -24,6 +26,7 @@ public final class SpellCastSession {
         this.spell = choice.entry().spell();
         this.spellLevel = Math.max(spell.getMinLevel(), Math.min(choice.entry().level(), spell.getMaxLevel()));
         this.data = data;
+        this.castingItem = choice.castingItem() == null ? ItemStack.EMPTY : choice.castingItem().copy();
     }
 
     public boolean start() {
@@ -41,6 +44,7 @@ public final class SpellCastSession {
                 return false;
             }
             int castTime = Math.max(0, spell.getEffectiveCastTime(spellLevel, caster));
+            data.setPlayerCastingItem(castingItem);
             data.initiateCast(spell, spellLevel, castTime, CastSource.MOB, "mainhand");
             spell.onServerPreCast(caster.level(), spellLevel, caster, data);
             data.addMana(-manaCost);
@@ -81,6 +85,7 @@ public final class SpellCastSession {
             data.resetCastingState();
         } finally {
             data.resetAdditionalCastData();
+            data.setPlayerCastingItem(ItemStack.EMPTY);
             active = false;
         }
     }
@@ -90,6 +95,7 @@ public final class SpellCastSession {
         else {
             data.resetCastingState();
             data.resetAdditionalCastData();
+            data.setPlayerCastingItem(ItemStack.EMPTY);
         }
     }
 
