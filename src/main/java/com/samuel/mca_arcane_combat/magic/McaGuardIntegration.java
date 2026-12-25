@@ -18,7 +18,7 @@ public final class McaGuardIntegration {
         if (!alreadyInstalled) {
             // Higher priority than MCA's melee goal only while a usable spell is available.
             mob.goalSelector.addGoal(0, new InventorySpellGoal(mob));
-            McaArcaneCombat.LOGGER.info("Installed inventory-driven spell combat on MCA resident {}", mob.getUUID());
+            McaArcaneCombat.LOGGER.debug("Installed inventory-driven spell combat on MCA resident {}", mob.getUUID());
         }
     }
 }
