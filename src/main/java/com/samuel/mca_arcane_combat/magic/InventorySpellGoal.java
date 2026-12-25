@@ -73,6 +73,11 @@ public final class InventorySpellGoal extends Goal {
         if (session != null) session.cancel();
         session = null;
         choice = null;
+        // If the resident's book/staff was removed, hand its last valid threat
+        // back to MCA so its ordinary guard behaviour can resume normally.
+        if (!hasMagicLoadout() && validTarget(target)) {
+            McaTargetResolver.restorePhysicalCombatTarget(mob, target);
+        }
         target = null;
         lastTargetSeenTick = Integer.MIN_VALUE;
     }
