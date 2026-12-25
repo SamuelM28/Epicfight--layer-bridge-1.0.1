@@ -81,13 +81,44 @@ public final class InventoryMagicScanner {
         List<SpellEntry> spells = new ArrayList<>();
         if (hasSpellData) {
             try {
-                for (var data : ISpellContainer.get(stack).getActiveSpells()) {
-                    AbstractSpell spell = data.getSpell();
-                    if (spell != null) spells.add(new SpellEntry(spell, Math.max(1, data.getLevel()), slot, stack.copy(), kind));
+                for (Object spellSlot : ISpellContainer.get(stack).getActiveSpells()) {
+                    AbstractSpell spell = readSpell(spellSlot);
+                    int level = readLevel(spellSlot);
+                    if (spell != null) spells.add(new SpellEntry(spell, Math.max(1, level), slot, stack.copy(), kind));
                 }
             } catch (RuntimeException | LinkageError ignored) { /* malformed container: leave normal AI intact */ }
         }
         return new FoundItem(slot, stack.copy(), kind, List.copyOf(spells));
+    }
+
+    private static AbstractSpell readSpell(Object slot) {
+        if (slot == null) return null;
+        for (String name : new String[]{"getSpell", "spell", "getSkill", "skill", "skillData"}) {
+            try {
+                Object value = slot.getClass().getMethod(name).invoke(slot);
+                if (value instanceof AbstractSpell spell) return spell;
+                if (value != null && value != slot) {
+                    for (String nested : new String[]{"getSpell", "spell", "getSkill", "skill"}) {
+                        try {
+                            Object nestedValue = value.getClass().getMethod(nested).invoke(value);
+                            if (nestedValue instanceof AbstractSpell spell) return spell;
+                        } catch (ReflectiveOperationException ignored) {}
+                    }
+                }
+            } catch (ReflectiveOperationException ignored) {}
+        }
+        return null;
+    }
+
+    private static int readLevel(Object slot) {
+        if (slot == null) return 1;
+        for (String name : new String[]{"getLevel", "level", "getSpellLevel"}) {
+            try {
+                Object value = slot.getClass().getMethod(name).invoke(slot);
+                if (value instanceof Number number) return number.intValue();
+            } catch (ReflectiveOperationException ignored) {}
+        }
+        return 1;
     }
 
     private static String hierarchy(Class<?> type) {
