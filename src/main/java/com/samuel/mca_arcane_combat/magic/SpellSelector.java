@@ -8,6 +8,8 @@ import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
@@ -80,11 +82,21 @@ public final class SpellSelector {
         double levelScore = Math.min(1.0, level * 0.08);
         double aoeBonus = 0.0;
         if (contains(id, "storm", "nova", "burst", "wave", "explosion", "meteor", "volley")) {
-            long nearby = target.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(4.5),
-                    e -> e != target && e != caster && e.isAlive() && !caster.isAlliedTo(e)).size();
-            aoeBonus = Math.min(0.35, nearby * 0.09);
+            var nearby = target.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(4.5),
+                    e -> e != target && e != caster && e.isAlive());
+            // Avoid choosing area spells when nearby residents, players, golems or known allies could be hit.
+            boolean protectedBystander = nearby.stream().anyMatch(e ->
+                    caster.isAlliedTo(e) || e instanceof Player || e instanceof IronGolem || isMcaResident(e));
+            if (protectedBystander) return -1;
+            long extraEnemies = nearby.stream().filter(e -> !caster.isAlliedTo(e)).count();
+            aoeBonus = Math.min(0.35, extraEnemies * 0.09);
         }
         return rangeScore * 2.0 + manaScore + levelScore + aoeBonus;
+    }
+
+    private static boolean isMcaResident(LivingEntity entity) {
+        var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        return id != null && "mca".equals(id.getNamespace());
     }
 
     private static boolean isDefensiveOrUtility(AbstractSpell spell) {
