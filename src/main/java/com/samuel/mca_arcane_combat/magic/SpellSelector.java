@@ -39,7 +39,7 @@ public final class SpellSelector {
                 if (!support && distance < 1.25) continue;
 
                 int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
-                int manaCost = spell.getManaCost(level);
+                float manaCost = SpellCastSession.requiredManaForCast(spell, level, caster);
                 if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
                 ItemStack focus = inventory.staff() != null ? inventory.staff().stack() : entry.sourceStack();
                 data.setPlayerCastingItem(focus.copy());
