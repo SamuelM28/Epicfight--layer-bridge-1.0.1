@@ -8,6 +8,7 @@ import java.util.EnumSet;
 
 /** Makes a resident with a valid spellbook/staff fight through spells only. */
 public final class InventorySpellGoal extends Goal {
+    private static final int THREAT_MEMORY_TICKS = 100;
     private final Mob mob;
     private InventoryMagicScanner.Snapshot snapshot;
     private SpellSelector.Choice choice;
@@ -17,6 +18,8 @@ public final class InventorySpellGoal extends Goal {
 
     public InventorySpellGoal(Mob mob) {
         this.mob = mob;
+        // Priority 0 plus MOVE/LOOK prevents lower-priority melee goals from taking over
+        // while this goal is actively handling a magical threat.
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -25,37 +28,43 @@ public final class InventorySpellGoal extends Goal {
                 || !mob.getCapability(SpellcasterCapability.DATA).isPresent()) return false;
         refreshInventoryIfNeeded();
         target = McaTargetResolver.target(mob);
-        return hasMagicLoadout() && validTarget(target);
+        return hasMagicLoadout() && (validTarget(target) || hasRecentThreatAndSupport());
     }
 
     @Override public boolean canContinueToUse() {
         if (!mob.isAlive() || mob.isRemoved() || mob.isNoAi()) return false;
         refreshInventoryIfNeeded();
         target = McaTargetResolver.target(mob);
-        return hasMagicLoadout() && validTarget(target);
+        return hasMagicLoadout() && (validTarget(target) || hasRecentThreatAndSupport()
+                || (session != null && session.isActive()));
     }
 
     @Override public void start() {
-        if (target != null) mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (validTarget(target)) mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         selectAndStart();
     }
 
     @Override public void tick() {
         target = McaTargetResolver.target(mob);
-        if (!validTarget(target)) {
+        boolean enemyAvailable = validTarget(target);
+        if (enemyAvailable) {
+            mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        } else if (!hasRecentThreatAndSupport()) {
             if (session != null) session.cancel();
             session = null;
             return;
         }
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+
+        // A cast already in progress (especially a channelled spell) is never
+        // discarded merely because its original combat target disappeared.
         if (session != null && session.isActive()) {
-            if (session.tick()) return; // Never interrupt an active/channelled cast.
+            if (session.tick()) return;
             session = null;
         }
         refreshInventoryIfNeeded();
         if (!hasMagicLoadout()) return;
         selectAndStart();
-        if (session == null) maintainCastingPosition();
+        if (session == null && enemyAvailable) maintainCastingPosition();
     }
 
     @Override public void stop() {
@@ -69,7 +78,7 @@ public final class InventorySpellGoal extends Goal {
         if (session != null && session.isActive()) return;
         final SpellSelector.Choice[] selected = new SpellSelector.Choice[1];
         mob.getCapability(SpellcasterCapability.DATA).ifPresent(data ->
-                selected[0] = SpellSelector.choose(mob, target, snapshot, data.magic()));
+                selected[0] = SpellSelector.choose(mob, validTarget(target) ? target : null, snapshot, data.magic()));
         choice = selected[0];
         if (choice == null) return;
         mob.getCapability(SpellcasterCapability.DATA).ifPresent(data -> {
@@ -77,6 +86,13 @@ public final class InventorySpellGoal extends Goal {
             if (next.start() && next.isActive()) session = next;
         });
         choice = null;
+    }
+
+    private boolean hasRecentThreatAndSupport() {
+        if (snapshot == null || !snapshot.hasSupportSpell()) return false;
+        LivingEntity attacker = mob.getLastHurtByMob();
+        return attacker != null && attacker.isAlive() && attacker != mob && !mob.isAlliedTo(attacker)
+                && mob.tickCount - mob.getLastHurtByMobTimestamp() <= THREAT_MEMORY_TICKS;
     }
 
     private boolean validTarget(LivingEntity candidate) {
