@@ -3,10 +3,12 @@ package com.samuel.mca_arcane_combat.magic;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastType;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.capabilities.magic.TargetEntityCastData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import java.util.Locale;
 
@@ -19,13 +21,14 @@ public final class SpellSelector {
     public static Choice choose(Mob caster, LivingEntity target, InventoryMagicScanner.Snapshot inventory,
                                 MagicData data) {
         if (target == null || !target.isAlive() || !caster.hasLineOfSight(target)) return null;
+        faceTarget(caster, target);
         double distance = caster.distanceTo(target);
         if (distance < 1.25 || distance > 26.0) return null;
 
         Choice best = null;
         for (InventoryMagicScanner.SpellEntry entry : inventory.spells()) {
             AbstractSpell spell = entry.spell();
-            if (spell == null || !spell.isEnabled() || spell.getCastType() == CastType.NONE) continue;
+            if (spell == null || spell == SpellRegistry.none() || !spell.isEnabled() || spell.getCastType() == CastType.NONE) continue;
             int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
             int manaCost = spell.getManaCost(level);
             if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
@@ -48,6 +51,16 @@ public final class SpellSelector {
             if (best == null || score > best.score()) best = new Choice(entry, target, score);
         }
         return best;
+    }
+
+    private static void faceTarget(Mob caster, LivingEntity target) {
+        Vec3 delta = target.getEyePosition().subtract(caster.getEyePosition());
+        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float) (Mth.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
+        float pitch = (float) (-(Mth.atan2(delta.y, horizontal) * (180.0 / Math.PI)));
+        caster.setYRot(yaw);
+        caster.setYHeadRot(yaw);
+        caster.setXRot(pitch);
     }
 
     private static double score(AbstractSpell spell, int level, double distance, int manaCost,
