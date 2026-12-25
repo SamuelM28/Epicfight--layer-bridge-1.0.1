@@ -7,7 +7,12 @@
   "mixins": [
     "McaVillagerMagicMixin",
     "McaVillagerMagicLegacyMixin",
-    "MobMeleeSuppressionMixin"
+    "MobMeleeSuppressionMixin",
+    "McaDuelCommandMixin",
+    "McaDuelFriendMixin"
+  ],
+  "client": [
+    "McaDuelMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1
