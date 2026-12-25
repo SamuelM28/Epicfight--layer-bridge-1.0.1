@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = {
         "forge.net.conczin.mca.entity.VillagerEntityMCA",
+        "net.conczin.mca.entity.VillagerEntityMCA",
         "net.mca.entity.VillagerEntityMCA"
 }, remap = false)
 public abstract class McaDuelFriendMixin {
