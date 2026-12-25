@@ -1,3 +1,12 @@
+buildscript {
+    repositories {
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    }
+    dependencies {
+        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+    }
+}
+
 plugins {
     id 'eclipse'
     id 'idea'
@@ -5,11 +14,18 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
+apply plugin: 'org.spongepowered.mixin'
+
 group = 'com.samuel.mca_arcane_combat'
 version = mod_version
 base { archivesName = 'mca-arcane-combat' }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+mixin {
+    add sourceSets.main, 'mca_arcane_combat.refmap.json'
+    config 'mca_arcane_combat.mixins.json'
+}
 
 minecraft {
     mappings channel: 'official', version: minecraft_version
@@ -42,10 +58,17 @@ dependencies {
 
     // Forge supplies the Mixin runtime; compile against its annotations for the MCA IMagicEntity bridge.
     compileOnly 'org.spongepowered:mixin:0.8.5'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+jar {
+    manifest {
+        attributes(['MixinConfigs': 'mca_arcane_combat.mixins.json'])
+    }
 }
 
 processResources {
