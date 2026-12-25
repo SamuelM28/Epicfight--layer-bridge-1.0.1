@@ -1,15 +1,12 @@
 package com.samuel.mca_arcane_combat.magic;
 
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.ai.goal.Goal;
 import java.util.EnumSet;
 
-/** Spell-first combat: ranged pressure, self-healing, mana recovery and staff handling. */
+/** Makes a resident with a valid spellbook/staff fight through spells only. */
 public final class InventorySpellGoal extends Goal {
     private final Mob mob;
     private InventoryMagicScanner.Snapshot snapshot;
@@ -18,52 +15,68 @@ public final class InventorySpellGoal extends Goal {
     private LivingEntity target;
     private int lastScanTick = Integer.MIN_VALUE;
 
-    public InventorySpellGoal(Mob mob) { this.mob = mob; setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK)); }
+    public InventorySpellGoal(Mob mob) {
+        this.mob = mob;
+        setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+    }
 
     @Override public boolean canUse() {
-        if (!mob.isAlive() || mob.isNoAi() || mob.level().isClientSide) return false;
-        if (!mob.getCapability(SpellcasterCapability.DATA).isPresent()) return false;
-        target = McaTargetResolver.target(mob);
-        if (!validTarget(target)) return false;
+        if (!mob.isAlive() || mob.isNoAi() || mob.level().isClientSide
+                || !mob.getCapability(SpellcasterCapability.DATA).isPresent()) return false;
         refreshInventoryIfNeeded();
-        return hasOffense() || needsSupport();
+        target = McaTargetResolver.target(mob);
+        return hasMagicLoadout() && validTarget(target);
     }
 
     @Override public boolean canContinueToUse() {
         if (!mob.isAlive() || mob.isRemoved() || mob.isNoAi()) return false;
-        target = McaTargetResolver.target(mob);
-        if (!validTarget(target)) return false;
         refreshInventoryIfNeeded();
-        return hasOffense() || needsSupport();
+        target = McaTargetResolver.target(mob);
+        return hasMagicLoadout() && validTarget(target);
     }
 
     @Override public void start() {
-        equipStaffIfAvailable();
         if (target != null) mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
-        tryStartSelectedSpell();
+        selectAndStart();
     }
 
     @Override public void tick() {
         target = McaTargetResolver.target(mob);
-        if (!validTarget(target)) { if (session != null) session.cancel(); session = null; return; }
+        if (!validTarget(target)) {
+            if (session != null) session.cancel();
+            session = null;
+            return;
+        }
         mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         if (session != null && session.isActive()) {
-            if (session.tick()) return;
+            if (session.tick()) return; // Never interrupt an active/channelled cast.
             session = null;
-        } else session = null;
+        }
         refreshInventoryIfNeeded();
-        if (!hasOffense() && !needsSupport()) return;
-        final SpellSelector.Choice[] selected = new SpellSelector.Choice[1];
-        mob.getCapability(SpellcasterCapability.DATA).ifPresent(data ->
-                selected[0] = SpellSelector.choose(mob, target, snapshot, data.magic()));
-        choice = selected[0];
-        if (choice != null) { equipStaffIfAvailable(); tryStartSelectedSpell(); }
-        else maintainCastingPosition();
+        if (!hasMagicLoadout()) return;
+        selectAndStart();
+        if (session == null) maintainCastingPosition();
     }
 
     @Override public void stop() {
         if (session != null) session.cancel();
-        session = null; choice = null; target = null;
+        session = null;
+        choice = null;
+        target = null;
+    }
+
+    private void selectAndStart() {
+        if (session != null && session.isActive()) return;
+        final SpellSelector.Choice[] selected = new SpellSelector.Choice[1];
+        mob.getCapability(SpellcasterCapability.DATA).ifPresent(data ->
+                selected[0] = SpellSelector.choose(mob, target, snapshot, data.magic()));
+        choice = selected[0];
+        if (choice == null) return;
+        mob.getCapability(SpellcasterCapability.DATA).ifPresent(data -> {
+            SpellCastSession next = new SpellCastSession(mob, choice, data.magic());
+            if (next.start() && next.isActive()) session = next;
+        });
+        choice = null;
     }
 
     private boolean validTarget(LivingEntity candidate) {
@@ -71,21 +84,12 @@ public final class InventorySpellGoal extends Goal {
     }
     private void refreshInventoryIfNeeded() {
         if (snapshot == null || mob.tickCount - lastScanTick >= 5) {
-            snapshot = InventoryMagicScanner.scan(mob); lastScanTick = mob.tickCount;
+            snapshot = InventoryMagicScanner.scan(mob);
+            lastScanTick = mob.tickCount;
         }
     }
-    private boolean hasOffense() { return snapshot != null && snapshot.hasCombatSpell(); }
-    private boolean needsSupport() {
-        return snapshot != null && snapshot.hasSupportSpell()
-                && mob.getHealth() <= mob.getMaxHealth() * SpellPriorityConfig.SUPPORT_HEALTH_THRESHOLD.get();
-    }
-    private void tryStartSelectedSpell() {
-        if (choice == null || session != null) return;
-        mob.getCapability(SpellcasterCapability.DATA).ifPresent(data -> {
-            SpellCastSession next = new SpellCastSession(mob, choice, data.magic());
-            if (next.start() && next.isActive()) session = next;
-        });
-        choice = null;
+    private boolean hasMagicLoadout() {
+        return snapshot != null && snapshot.hasMagicLoadout();
     }
     private void maintainCastingPosition() {
         if (target == null || mob.getNavigation() == null) return;
@@ -98,16 +102,5 @@ public final class InventorySpellGoal extends Goal {
             Vec3 destination = mob.position().add(away.normalize().scale(2.5));
             mob.getNavigation().moveTo(destination.x, destination.y, destination.z, 1.0);
         }
-    }
-    private void equipStaffIfAvailable() {
-        if (snapshot == null || snapshot.staff() == null || snapshot.staff().slot() < 0) return;
-        Container inventory = McaInventoryAccess.getInventory(mob);
-        if (inventory == null) return;
-        int slot = snapshot.staff().slot();
-        ItemStack staff = inventory.getItem(slot);
-        if (staff.isEmpty() || !InventoryMagicScanner.isStaffStack(staff)) return;
-        ItemStack oldMain = mob.getMainHandItem().copy();
-        inventory.setItem(slot, oldMain);
-        mob.setItemSlot(EquipmentSlot.MAINHAND, staff.copy());
     }
 }
