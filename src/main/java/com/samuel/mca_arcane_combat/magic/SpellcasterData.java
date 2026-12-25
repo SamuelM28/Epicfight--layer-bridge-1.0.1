@@ -19,7 +19,7 @@ public final class SpellcasterData {
         magicData.getPlayerCooldowns().tick(1);
         if (++regenTicker >= 20) {
             regenTicker = 0;
-            magicData.setMana(Math.min((float) SpellPriorityConfig.MAX_MANA.get(), magicData.getMana() + SpellPriorityConfig.MANA_REGEN_PER_SECOND.get().floatValue()));
+            magicData.setMana(Math.min(SpellPriorityConfig.MAX_MANA.get().floatValue(), magicData.getMana() + SpellPriorityConfig.MANA_REGEN_PER_SECOND.get().floatValue()));
         }
     }
 
