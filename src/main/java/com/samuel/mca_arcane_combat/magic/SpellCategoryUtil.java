@@ -9,7 +9,7 @@ public final class SpellCategoryUtil {
 
     public static SpellCategory classify(AbstractSpell spell) {
         String id = spell.getSpellResource().getPath().toLowerCase(Locale.ROOT);
-        if (contains(id, "heal", "healing", "oakskin", "shield", "ward", "haste", "invisibility")) return SpellCategory.SUPPORT;
+        if (contains(id, "heal", "healing", "regeneration", "blessing_of_life", "oakskin", "shield", "ward", "haste", "invisibility", "barrier", "protect")) return SpellCategory.SUPPORT;
         if (contains(id, "teleport", "blink", "light", "mana", "replenish", "cleanse", "purify")) return SpellCategory.UTILITY;
         if (contains(id, "touch", "strike", "slash", "melee", "smite")) return SpellCategory.MELEE;
         if (contains(id, "storm", "nova", "burst", "wave", "explosion", "meteor", "volley", "barrage")) return SpellCategory.AREA;
