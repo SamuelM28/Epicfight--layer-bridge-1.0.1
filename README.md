@@ -20,7 +20,7 @@ Forge addon targeting Minecraft 1.20.1.
 - Staff swap into main hand when a staff is present in the resident's normal inventory; the previous main-hand item is moved into the staff's inventory slot rather than discarded.
 
 ## Design constraints
-The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It only adds a combat goal to MCA guards. The goal owns MOVE/LOOK only while an actual usable spell is selected; otherwise it yields to the existing AI.
+The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It adds a lightweight combat goal to MCA residents, regardless of profession. It activates only when the resident already has a valid hostile target and an inventory spell passes Iron's pre-cast checks. The goal owns MOVE/LOOK only while an actual usable spell is selected; otherwise it yields to the existing AI.
 
 ## Build
 Java 17, Gradle 8.1.1. Iron's API and runtime are resolved from the official Redspace Maven repository. Third-party mod JARs are not bundled.
