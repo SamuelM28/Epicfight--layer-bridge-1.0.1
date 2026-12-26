@@ -3,8 +3,6 @@ package com.samuel.mca_arcane_combat.mixin;
 import com.samuel.mca_arcane_combat.network.ArcaneNetwork;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.narration.NarratableEntry;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -25,13 +23,12 @@ import java.lang.reflect.Method;
 public abstract class McaDuelMenuMixin {
     @Shadow protected int width;
     @Shadow protected int height;
-    @Shadow protected abstract <T extends GuiEventListener & Renderable & NarratableEntry> T addRenderableWidget(T widget);
 
     @Inject(method = "setLayout", at = @At("TAIL"), remap = false)
     private void mcaArcane$addDuelButton(String layout, CallbackInfo ci) {
         if (!"main".equals(layout) || !getClass().getSimpleName().equals("InteractScreen")) return;
         int y = height - 28;
-        addRenderableWidget(Button.builder(Component.translatable("mca_arcane_combat.open_inventory"), button -> {
+        mcaArcane$addWidget(Button.builder(Component.translatable("mca_arcane_combat.open_inventory"), button -> {
             int entityId = mcaArcane$getResidentId();
             if (entityId >= 0) {
                 ArcaneNetwork.openMcaInventory(entityId);
@@ -39,13 +36,26 @@ public abstract class McaDuelMenuMixin {
             }
         }).bounds(width / 2 - 100, y, 95, 20).build());
 
-        addRenderableWidget(Button.builder(Component.translatable("mca_arcane_combat.duel"), button -> {
+        mcaArcane$addWidget(Button.builder(Component.translatable("mca_arcane_combat.duel"), button -> {
             int entityId = mcaArcane$getResidentId();
             if (entityId >= 0) {
                 ArcaneNetwork.requestDuel(entityId);
                 closeMcaScreen();
             }
         }).bounds(width / 2 + 5, y, 95, 20).build());
+    }
+
+    private void mcaArcane$addWidget(Button button) {
+        try {
+            // Screen.addRenderableWidget is inherited by MCA's AbstractDynamicScreen.
+            // Mixin @Shadow cannot resolve inherited methods, so invoke the public
+            // Screen API reflectively instead of shadowing it.
+            Method addWidget = net.minecraft.client.gui.screens.Screen.class
+                    .getMethod("addRenderableWidget", GuiEventListener.class);
+            addWidget.invoke(this, button);
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            throw new IllegalStateException("Unable to add MCA interaction button", exception);
+        }
     }
 
     private int mcaArcane$getResidentId() {
