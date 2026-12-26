@@ -11,7 +11,8 @@
     "LivingEntityArmorPersistenceMixin",
     "McaDuelCommandMixin",
     "McaDuelFriendMixin",
-    "McaDuelGuardMixin"
+    "McaDuelGuardMixin",
+    "McaDuelReputationMixin"
   ],
   "client": [
     "McaDuelMenuMixin"
