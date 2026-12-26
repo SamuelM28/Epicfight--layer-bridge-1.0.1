@@ -1,11 +1,11 @@
 package com.samuel.mca_arcane_combat.mixin;
 
 import com.samuel.mca_arcane_combat.magic.DuelManager;
-import forge.net.conczin.mca.entity.ai.Memories;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
@@ -24,9 +24,14 @@ public abstract class McaDuelReputationMixin {
             ),
             remap = false
     )
-    private void mcaArcane$preserveRelationshipHearts(Memories memories, int amount) {
-        if (!DuelManager.isDuelingResident((Entity) (Object) this)) {
-            memories.modHearts(amount);
+    private void mcaArcane$preserveRelationshipHearts(@Coerce Object memories, int amount) {
+        if (DuelManager.isDuelingResident((Entity) (Object) this)) {
+            return;
+        }
+        try {
+            memories.getClass().getMethod("modHearts", int.class).invoke(memories, amount);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to update MCA relationship hearts", exception);
         }
     }
 }
