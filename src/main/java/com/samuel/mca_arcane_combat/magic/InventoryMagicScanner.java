@@ -20,11 +20,12 @@ public final class InventoryMagicScanner {
     public record FoundItem(int slot, ItemStack stack, MagicItemKind kind, List<SpellEntry> spells) {}
     public record Snapshot(List<FoundItem> items, List<SpellEntry> spells, FoundItem staff, FoundItem spellbook) {
         public boolean hasUsableBook() { return spellbook != null && !spellbook.spells().isEmpty(); }
-        /** Only a loaded book or staff switches the resident into spell-only combat mode. */
+        /** A staff is a physical weapon; a separate spellbook may provide its spells. */
         public boolean hasMagicLoadout() {
-            return items.stream().anyMatch(item ->
-                    (item.kind() == MagicItemKind.SPELLBOOK || item.kind() == MagicItemKind.STAFF)
-                    && item.spells().stream().anyMatch(InventoryMagicScanner::isUsable));
+            boolean hasFocus = staff != null || spellbook != null
+                    || items.stream().anyMatch(item -> item.kind() == MagicItemKind.IMBUED_ITEM
+                    || item.kind() == MagicItemKind.CASTING_IMPLEMENT);
+            return hasFocus && spells.stream().anyMatch(InventoryMagicScanner::isUsable);
         }
         public boolean hasCombatSpell() { return spells.stream().anyMatch(InventoryMagicScanner::isOffensive); }
         public boolean hasSupportSpell() { return spells.stream().anyMatch(entry ->
@@ -41,6 +42,29 @@ public final class InventoryMagicScanner {
         if (!isUsable(entry)) return false;
         SpellCategory category = SpellCategoryUtil.classify(entry.spell());
         return category != SpellCategory.SUPPORT && category != SpellCategory.UTILITY;
+    }
+
+    /**
+     * MCA stores held weapons in its own inventory. Move a recognized Iron's staff
+     * into MAINHAND and preserve the previous weapon in the staff's old slot.
+     */
+    public static void equipInventoryStaff(Mob mob) {
+        if (mob == null || mob.level().isClientSide) return;
+        Container inventory = McaInventoryAccess.getInventory(mob);
+        if (inventory == null) return;
+        ItemStack held = mob.getItemBySlot(EquipmentSlot.MAINHAND);
+        if (isStaffStack(held)) return;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack candidate = inventory.getItem(slot);
+            if (candidate.isEmpty() || !isStaffStack(candidate)) continue;
+            ItemStack staff = candidate.copy();
+            staff.setCount(1);
+            ItemStack previous = held.copy();
+            mob.setItemSlot(EquipmentSlot.MAINHAND, staff);
+            inventory.setItem(slot, previous);
+            mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+            return;
+        }
     }
 
     public static Snapshot scan(Mob mob) {
@@ -83,10 +107,11 @@ public final class InventoryMagicScanner {
     }
 
     private static FoundItem inspect(int slot, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
         String id = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())).toLowerCase(Locale.ROOT);
         String hierarchy = hierarchy(stack.getItem().getClass());
         boolean isBook = hierarchy.contains("spellbook") || id.contains("spellbook") || id.contains("spell_book");
-        boolean isStaff = hierarchy.contains("staffitem") || id.contains("staff");
+        boolean isStaff = hierarchy.contains("staff") || id.contains("staff");
         boolean hasSpellData = ISpellContainer.isSpellContainer(stack);
         if (!isBook && !isStaff && !hasSpellData && !hierarchy.contains("castingitem")) return null;
         MagicItemKind kind = isBook ? MagicItemKind.SPELLBOOK : isStaff ? MagicItemKind.STAFF
@@ -105,8 +130,9 @@ public final class InventoryMagicScanner {
     }
 
     public static boolean isStaffStack(ItemStack stack) {
-        FoundItem item = inspect(-1, stack);
-        return item != null && item.kind() == MagicItemKind.STAFF;
+        if (stack == null || stack.isEmpty()) return false;
+        String id = String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem())).toLowerCase(Locale.ROOT);
+        return id.contains("staff") || hierarchy(stack.getItem().getClass()).contains("staff");
     }
 
     private static AbstractSpell readSpell(Object slot) {
