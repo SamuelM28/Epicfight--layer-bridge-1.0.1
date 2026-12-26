@@ -19,7 +19,8 @@ public abstract class McaDuelFriendMixin {
     @Inject(method = "isFriend", at = @At("HEAD"), cancellable = true, remap = false)
     private void mcaArcane$treatPlayerAsFriendDuringDuel(EntityType<?> type, CallbackInfoReturnable<Boolean> cir) {
         if (type == EntityType.PLAYER && DuelManager.isDuelingResident((Entity) (Object) this)) {
-            cir.setReturnValue(true);
+            // During a duel the paired player is a temporary opponent, not an MCA friend.
+            cir.setReturnValue(false);
         }
     }
 }
