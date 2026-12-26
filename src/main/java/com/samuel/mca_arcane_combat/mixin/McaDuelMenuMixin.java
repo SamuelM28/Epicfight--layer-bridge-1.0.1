@@ -6,7 +6,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -46,14 +45,15 @@ public abstract class McaDuelMenuMixin {
         }).bounds(screen.width / 2 + 5, y, 95, 20).build());
     }
 
-    @Invoker(value = "addRenderableWidget", remap = true)
-    protected abstract <T extends AbstractWidget> T mcaArcane$invokeAddRenderableWidget(T widget);
-
     private void mcaArcane$addWidget(AbstractWidget widget) {
-        // Use Screen's inherited API directly; reflective lookup fails in some Forge/MCA remapping stages.
+        // Screen.addRenderableWidget is inherited; its generic signature erases to GuiEventListener.
         try {
-            mcaArcane$invokeAddRenderableWidget(widget);
-        } catch (RuntimeException exception) {
+            Method addWidget = Screen.class.getDeclaredMethod(
+                    "addRenderableWidget",
+                    net.minecraft.client.gui.components.events.GuiEventListener.class);
+            addWidget.setAccessible(true);
+            addWidget.invoke(this, widget);
+        } catch (ReflectiveOperationException | RuntimeException exception) {
             com.samuel.mca_arcane_combat.McaArcaneCombat.LOGGER.warn(
                     "Could not add an MCA Arcane Combat interaction button; the chat command remains available.", exception);
         }
