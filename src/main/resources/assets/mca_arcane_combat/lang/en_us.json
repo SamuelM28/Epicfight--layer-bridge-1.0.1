@@ -6,5 +6,6 @@
   "screen.mca_arcane_combat.inventory": "Inventory",
   "mca_arcane_combat.duel": "Friendly Duel",
   "mca_arcane_combat.reward.title": "Choose your duel reward",
-  "mca_arcane_combat.reward.search": "Search items"
+  "mca_arcane_combat.reward.search": "Search items",
+  "mca_arcane_combat.open_inventory": "Open inventory"
 }
