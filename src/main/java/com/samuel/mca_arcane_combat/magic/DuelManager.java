@@ -35,6 +35,11 @@ public final class DuelManager {
         return entity != null && BY_RESIDENT.containsKey(entity.getUUID());
     }
 
+    /** True only while this player is participating in an active friendly duel. */
+    public static boolean isDuelingPlayer(Entity entity) {
+        return entity instanceof Player && BY_PLAYER.containsKey(entity.getUUID());
+    }
+
     public static void startFromCommandHandler(Object handler, ServerPlayer player) {
         Mob resident = findResident(handler);
         if (resident == null || !SpellcasterCapability.isMcaResident(resident)) {
@@ -90,13 +95,18 @@ public final class DuelManager {
 
         if (victim instanceof ServerPlayer player) {
             Session session = BY_PLAYER.get(player.getUUID());
-            if (session != null && attacker instanceof Mob resident
-                    && session.resident.equals(resident.getUUID())) {
-                float lethalThreshold = Math.max(0.0F, player.getHealth() - 1.0F);
-                if (event.getAmount() >= lethalThreshold) {
+            if (session != null) {
+                if (attacker instanceof Mob resident && session.resident.equals(resident.getUUID())) {
+                    float lethalThreshold = Math.max(0.0F, player.getHealth() - 1.0F);
+                    if (event.getAmount() >= lethalThreshold) {
+                        event.setCanceled(true);
+                        player.setHealth(1.0F);
+                        finish(session, resident, player, false);
+                    }
+                } else {
+                    // Third parties (especially MCA guards) cannot damage or interrupt
+                    // a player participating in a friendly duel.
                     event.setCanceled(true);
-                    player.setHealth(1.0F);
-                    finish(session, resident, player, false);
                 }
             }
         }
@@ -128,6 +138,19 @@ public final class DuelManager {
 
             resident.setTarget(player);
             setBrainTarget(resident, player);
+
+            // MCA guards must not interpret a friendly duel as a crime or join it.
+            // Clear any pre-existing guard target; GuardEnemiesSensor is also
+            // filtered by McaDuelGuardMixin while the player remains in the duel.
+            for (Mob nearby : player.level().getEntitiesOfClass(
+                    Mob.class, player.getBoundingBox().inflate(32.0D))) {
+                if (nearby != resident && isMcaGuard(nearby)
+                        && (nearby.getTarget() == player
+                        || nearby.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET)
+                                .map(target -> target == player).orElse(false))) {
+                    clearTarget(nearby);
+                }
+            }
             boolean spellGoalRunning = resident.goalSelector.getAvailableGoals().stream()
                     .anyMatch(wrapped -> wrapped.getGoal() instanceof InventorySpellGoal && wrapped.isRunning());
             double distance = resident.distanceToSqr(player);
@@ -186,6 +209,16 @@ public final class DuelManager {
         if (!player.getInventory().add(reward)) player.drop(reward, false);
         BY_PLAYER.remove(player.getUUID());
         player.sendSystemMessage(Component.literal("Recompensa recibida: ").append(item.getDescription()));
+    }
+
+    private static boolean isMcaGuard(Mob mob) {
+        for (String method : new String[]{"isGuard"}) {
+            try {
+                Object value = mob.getClass().getMethod(method).invoke(mob);
+                if (Boolean.TRUE.equals(value)) return true;
+            } catch (ReflectiveOperationException | LinkageError ignored) { }
+        }
+        return false;
     }
 
     private static void clearTarget(Mob resident) {
