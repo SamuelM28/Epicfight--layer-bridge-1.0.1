@@ -62,7 +62,9 @@ public final class InventoryMagicScanner {
             ItemStack previous = held.copy();
             mob.setItemSlot(EquipmentSlot.MAINHAND, staff);
             inventory.setItem(slot, previous);
-            mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+            // MCA drops its internal inventory separately on death. The staff is now
+            // equipment, so guarantee its equipment drop instead of silently deleting it.
+            mob.setDropChance(EquipmentSlot.MAINHAND, 1.0F);
             return;
         }
     }
