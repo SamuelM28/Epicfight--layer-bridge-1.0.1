@@ -10,7 +10,8 @@
     "MobMeleeSuppressionMixin",
     "LivingEntityArmorPersistenceMixin",
     "McaDuelCommandMixin",
-    "McaDuelFriendMixin"
+    "McaDuelFriendMixin",
+    "McaDuelGuardMixin"
   ],
   "client": [
     "McaDuelMenuMixin"
