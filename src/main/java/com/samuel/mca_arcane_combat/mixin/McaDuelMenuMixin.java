@@ -1,9 +1,10 @@
 package com.samuel.mca_arcane_combat.mixin;
 
 import com.samuel.mca_arcane_combat.network.ArcaneNetwork;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,15 +22,17 @@ import java.lang.reflect.Method;
 }, remap = false)
 public abstract class McaDuelMenuMixin {
     @Inject(method = "setLayout", at = @At("TAIL"), remap = false)
-    private void mcaArcane$addDuelButton(String layout, CallbackInfo ci) {
-        if (!"main".equals(layout) || !getClass().getSimpleName().equals("InteractScreen")) return;
-        net.minecraft.client.gui.screens.Screen screen = (net.minecraft.client.gui.screens.Screen) (Object) this;
-        int y = screen.height - 28;
+    private void mcaArcane$addDuelButtons(String layout, CallbackInfo ci) {
+        // MCA 7.7.6's InteractScreen uses the "interact" layout, not "main".
+        if (!"interact".equals(layout) || !getClass().getSimpleName().equals("InteractScreen")) return;
+
+        Screen screen = (Screen) (Object) this;
+        int y = screen.height - 30;
         mcaArcane$addWidget(Button.builder(Component.translatable("mca_arcane_combat.open_inventory"), button -> {
             int entityId = mcaArcane$getResidentId();
             if (entityId >= 0) {
                 ArcaneNetwork.openMcaInventory(entityId);
-                closeMcaScreen();
+                screen.onClose();
             }
         }).bounds(screen.width / 2 - 100, y, 95, 20).build());
 
@@ -37,19 +40,14 @@ public abstract class McaDuelMenuMixin {
             int entityId = mcaArcane$getResidentId();
             if (entityId >= 0) {
                 ArcaneNetwork.requestDuel(entityId);
-                closeMcaScreen();
+                screen.onClose();
             }
         }).bounds(screen.width / 2 + 5, y, 95, 20).build());
     }
 
-    private void mcaArcane$addWidget(Button button) {
+    private void mcaArcane$addWidget(AbstractWidget widget) {
         try {
-            // Screen.addRenderableWidget is inherited by MCA's AbstractDynamicScreen.
-            // Mixin @Shadow cannot resolve inherited methods, so invoke the public
-            // Screen API reflectively instead of shadowing it.
-            Method addWidget = net.minecraft.client.gui.screens.Screen.class
-                    .getMethod("addRenderableWidget", GuiEventListener.class);
-            addWidget.invoke(this, button);
+            Screen.class.getMethod("addRenderableWidget", AbstractWidget.class).invoke(this, widget);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             throw new IllegalStateException("Unable to add MCA interaction button", exception);
         }
@@ -57,7 +55,13 @@ public abstract class McaDuelMenuMixin {
 
     private int mcaArcane$getResidentId() {
         try {
-            Field villagerField = getClass().getDeclaredField("villager");
+            Field villagerField = null;
+            for (Class<?> type = getClass(); type != null && villagerField == null; type = type.getSuperclass()) {
+                try {
+                    villagerField = type.getDeclaredField("villager");
+                } catch (NoSuchFieldException ignored) { }
+            }
+            if (villagerField == null) return -1;
             villagerField.setAccessible(true);
             Object villager = villagerField.get(this);
             Method asEntity = villager.getClass().getMethod("asEntity");
@@ -65,14 +69,6 @@ public abstract class McaDuelMenuMixin {
             return (int) entity.getClass().getMethod("getId").invoke(entity);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             return -1;
-        }
-    }
-
-    private void closeMcaScreen() {
-        try {
-            getClass().getMethod("close").invoke(this);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // Keep MCA's screen functional if its implementation changes.
         }
     }
 }
