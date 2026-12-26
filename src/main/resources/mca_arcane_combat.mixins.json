@@ -8,6 +8,7 @@
     "McaVillagerMagicMixin",
     "McaVillagerMagicLegacyMixin",
     "MobMeleeSuppressionMixin",
+    "LivingEntityArmorPersistenceMixin",
     "McaDuelCommandMixin",
     "McaDuelFriendMixin"
   ],
