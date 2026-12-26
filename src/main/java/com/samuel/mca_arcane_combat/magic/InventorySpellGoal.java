@@ -58,7 +58,6 @@ public final class InventorySpellGoal extends Goal {
             return false;
         }
         if (!hasAvailableSpell()) {
-            // No cast is currently possible: let MCA resume its ordinary weapon attack.
             restorePhysicalTarget();
             return false;
         }
@@ -89,14 +88,11 @@ public final class InventorySpellGoal extends Goal {
             return;
         }
 
-        // Keep a channelled spell intact; only choose another spell after it ends.
         if (session != null && session.isActive()) {
             if (session.tick()) return;
             session = null;
         }
         if (!hasAvailableSpell()) {
-            // Yield immediately; canContinueToUse will stop this goal and MCA's
-            // native melee goals will take over on the next goal-selector pass.
             restorePhysicalTarget();
             return;
         }
@@ -163,6 +159,7 @@ public final class InventorySpellGoal extends Goal {
 
     private void refreshInventoryIfNeeded() {
         if (snapshot == null || mob.tickCount - lastScanTick >= 5) {
+            InventoryMagicScanner.equipInventoryStaff(mob);
             snapshot = InventoryMagicScanner.scan(mob);
             lastScanTick = mob.tickCount;
         }
