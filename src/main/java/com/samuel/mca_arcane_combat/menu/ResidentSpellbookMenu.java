@@ -2,6 +2,7 @@ package com.samuel.mca_arcane_combat.menu;
 
 import com.samuel.mca_arcane_combat.magic.ArmorPersistence;
 import com.samuel.mca_arcane_combat.magic.McaInventoryAccess;
+import com.samuel.mca_arcane_combat.magic.InventoryMagicScanner;
 import com.samuel.mca_arcane_combat.magic.SpellcasterCapability;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
@@ -97,10 +98,17 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
             @Override public void set(ItemStack stack) {
                 Mob resident = getResident();
                 if (resident == null || player.level().isClientSide) return;
+                ItemStack previous = resident.getItemBySlot(equipmentSlot);
+                boolean hasSpellbook = InventoryMagicScanner.scan(resident).hasUsableBook();
                 if (ArmorPersistence.isArmorSlot(equipmentSlot)) ArmorPersistence.release(resident, equipmentSlot);
+                ArmorPersistence.unlockEmpty(resident, equipmentSlot);
                 resident.setItemSlot(equipmentSlot, stack.copy());
                 if (ArmorPersistence.isArmorSlot(equipmentSlot) && !stack.isEmpty())
                     ArmorPersistence.protect(resident, equipmentSlot);
+                // An empty slot created by the player in this menu stays empty for
+                // spellbook users; MCA must not immediately refill it with iron gear.
+                if (hasSpellbook && !previous.isEmpty() && stack.isEmpty())
+                    ArmorPersistence.lockEmpty(resident, equipmentSlot);
                 setChanged();
             }
             @Override public ItemStack remove(int amount) {
