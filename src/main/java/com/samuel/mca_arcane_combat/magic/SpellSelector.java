@@ -42,7 +42,7 @@ public final class SpellSelector {
                 int level = Math.max(spell.getMinLevel(), Math.min(entry.level(), spell.getMaxLevel()));
                 float manaCost = SpellCastSession.requiredManaForCast(spell, level, caster);
                 if (manaCost > data.getMana() || data.getPlayerCooldowns().isOnCooldown(spell)) continue;
-                ItemStack focus = entry.sourceStack();
+                ItemStack focus = inventory.staff() != null ? inventory.staff().stack() : entry.sourceStack();
                 data.setPlayerCastingItem(focus.copy());
                 data.resetAdditionalCastData();
                 data.setAdditionalCastData(new TargetEntityCastData(spellTarget));
@@ -97,8 +97,6 @@ public final class SpellSelector {
         double levelScore = Math.min(1.0, level * SpellPriorityConfig.LEVEL_WEIGHT.get());
         double areaBonus = 0.0;
         if (category == SpellCategory.AREA) {
-            // Never choose an area spell whose primary target is itself protected.
-            // Players and MCA/Heartstead residents remain protected even when hostile.
             if (target instanceof Player || target instanceof IronGolem
                     || target instanceof AbstractVillager || isMcaResident(target)
                     || caster.isAlliedTo(target)) return -1;
