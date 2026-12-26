@@ -47,7 +47,7 @@ public abstract class McaDuelMenuMixin {
     }
 
     @Invoker(value = "addRenderableWidget", remap = true)
-    protected abstract <T extends net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.components.narration.NarratableEntry> T mcaArcane$invokeAddRenderableWidget(T widget);
+    protected abstract <T extends AbstractWidget> T mcaArcane$invokeAddRenderableWidget(T widget);
 
     private void mcaArcane$addWidget(AbstractWidget widget) {
         // Use Screen's inherited API directly; reflective lookup fails in some Forge/MCA remapping stages.
