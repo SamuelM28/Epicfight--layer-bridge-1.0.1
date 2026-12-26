@@ -46,6 +46,11 @@ public final class ArcaneNetwork {
                 .decoder(buf -> new ClaimDuelRewardPacket(buf.readUtf(256)))
                 .consumerMainThread(ClaimDuelRewardPacket::handle)
                 .add();
+        CHANNEL.messageBuilder(OpenMcaInventoryPacket.class, 4)
+                .encoder((msg, buf) -> buf.writeVarInt(msg.entityId))
+                .decoder(buf -> new OpenMcaInventoryPacket(buf.readVarInt()))
+                .consumerMainThread(OpenMcaInventoryPacket::handle)
+                .add();
         CHANNEL.messageBuilder(OpenDuelRewardPacket.class, 3)
                 .encoder((msg, buf) -> {})
                 .decoder(buf -> new OpenDuelRewardPacket())
@@ -64,6 +69,10 @@ public final class ArcaneNetwork {
 
     public static void requestDuel(int entityId) {
         CHANNEL.sendToServer(new StartDuelPacket(entityId));
+    }
+
+    public static void openMcaInventory(int entityId) {
+        CHANNEL.sendToServer(new OpenMcaInventoryPacket(entityId));
     }
 
     public static void claimDuelReward(String itemId) {
@@ -96,6 +105,24 @@ public final class ArcaneNetwork {
     }
 
     public record OpenDuelRewardPacket() {}
+
+    /** Opens MCA's own 27-slot resident inventory; no replacement menu or data copy. */
+    public record OpenMcaInventoryPacket(int entityId) {
+        private static void handle(OpenMcaInventoryPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
+            NetworkEvent.Context context = contextSupplier.get();
+            ServerPlayer sender = context.getSender();
+            if (sender != null) {
+                Entity target = sender.level().getEntity(packet.entityId);
+                if (target instanceof net.minecraft.world.MenuProvider provider
+                        && target.isAlive()
+                        && SpellcasterCapability.isMcaResident(target)
+                        && target.distanceToSqr(sender) <= 64.0D) {
+                    NetworkHooks.openScreen(sender, provider);
+                }
+            }
+            context.setPacketHandled(true);
+        }
+    }
 
     public record OpenResidentSlotPacket(int entityId) {
         private static void handle(OpenResidentSlotPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
