@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 
 @Pseudo
 @Mixin(targets = {
@@ -46,10 +45,12 @@ public abstract class McaDuelMenuMixin {
     }
 
     private void mcaArcane$addWidget(AbstractWidget widget) {
+        // Use Screen's inherited API directly; reflective lookup fails in some Forge/MCA remapping stages.
         try {
-            Screen.class.getMethod("addRenderableWidget", AbstractWidget.class).invoke(this, widget);
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            throw new IllegalStateException("Unable to add MCA interaction button", exception);
+            ((Screen) (Object) this).addRenderableWidget(widget);
+        } catch (RuntimeException exception) {
+            com.samuel.mca_arcane_combat.McaArcaneCombat.LOGGER.warn(
+                    "Could not add an MCA Arcane Combat interaction button; the chat command remains available.", exception);
         }
     }
 
