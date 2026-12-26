@@ -23,8 +23,10 @@ public abstract class MobMeleeSuppressionMixin {
         if (!(target instanceof LivingEntity livingTarget) || !livingTarget.isAlive()) return;
         if (attacker.isAlliedTo(livingTarget)) return;
 
-        boolean spellGoalRunning = attacker.goalSelector.getAvailableGoals().stream()
-                .anyMatch(wrapped -> wrapped.getGoal() instanceof InventorySpellGoal && wrapped.isRunning());
-        if (spellGoalRunning) cir.setReturnValue(false);
+        boolean activelyCasting = attacker.goalSelector.getAvailableGoals().stream()
+                .filter(wrapped -> wrapped.getGoal() instanceof InventorySpellGoal && wrapped.isRunning())
+                .map(wrapped -> (InventorySpellGoal) wrapped.getGoal())
+                .anyMatch(InventorySpellGoal::isActivelyCasting);
+        if (activelyCasting) cir.setReturnValue(false);
     }
 }
