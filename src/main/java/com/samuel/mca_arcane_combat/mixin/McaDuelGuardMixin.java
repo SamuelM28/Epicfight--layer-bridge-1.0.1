@@ -25,7 +25,9 @@ public abstract class McaDuelGuardMixin {
             LivingEntity candidate, LivingEntity observer,
             CallbackInfoReturnable<Boolean> cir) {
         if (candidate instanceof Player && DuelManager.isDuelingPlayer(candidate)) {
-            cir.setReturnValue(false);
+            // Let only the selected resident recognize its paired player as an enemy.
+            // Every other guard still ignores the player, so the duel stays isolated.
+            cir.setReturnValue(DuelManager.isDuelOpponent(observer, candidate));
         }
     }
 }
