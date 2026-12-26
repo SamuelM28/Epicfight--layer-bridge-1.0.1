@@ -40,6 +40,13 @@ public final class DuelManager {
         return entity instanceof Player && BY_PLAYER.containsKey(entity.getUUID());
     }
 
+    /** True only for the resident/player pair in the same active duel. */
+    public static boolean isDuelOpponent(Entity observer, Entity candidate) {
+        if (!(candidate instanceof Player) || observer == null) return false;
+        Session session = BY_PLAYER.get(candidate.getUUID());
+        return session != null && session.resident.equals(observer.getUUID());
+    }
+
     public static void startFromCommandHandler(Object handler, ServerPlayer player) {
         Mob resident = findResident(handler);
         if (resident == null || !SpellcasterCapability.isMcaResident(resident)) {
@@ -53,8 +60,7 @@ public final class DuelManager {
         if (!SpellcasterCapability.isMcaResident(resident) || player.level().isClientSide || resident.level() != player.level()
                 || !resident.isAlive() || !player.isAlive()
                 || resident.distanceToSqr(player) > 64.0D
-                || (resident instanceof net.minecraft.world.entity.AgeableMob ageable && ageable.isBaby())
-                || resident.isAlliedTo(player)) {
+                || (resident instanceof net.minecraft.world.entity.AgeableMob ageable && ageable.isBaby())) {
             player.sendSystemMessage(Component.literal("No se puede iniciar el duelo ahora."));
             return;
         }
