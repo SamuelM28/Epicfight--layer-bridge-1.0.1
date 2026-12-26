@@ -30,21 +30,42 @@ public abstract class McaDuelMenuMixin {
     @Inject(method = "setLayout", at = @At("TAIL"), remap = false)
     private void mcaArcane$addDuelButton(String layout, CallbackInfo ci) {
         if (!"main".equals(layout) || !getClass().getSimpleName().equals("InteractScreen")) return;
-        int x = width / 2 - 40;
         int y = height - 28;
-        addRenderableWidget(Button.builder(Component.translatable("mca_arcane_combat.duel"), button -> {
-            try {
-                Field villagerField = getClass().getDeclaredField("villager");
-                villagerField.setAccessible(true);
-                Object villager = villagerField.get(this);
-                Method asEntity = villager.getClass().getMethod("asEntity");
-                Object entity = asEntity.invoke(villager);
-                int entityId = (int) entity.getClass().getMethod("getId").invoke(entity);
-                ArcaneNetwork.requestDuel(entityId);
-                getClass().getMethod("close").invoke(this);
-            } catch (ReflectiveOperationException | RuntimeException exception) {
-                // A failed UI lookup must not interfere with MCA's own interaction menu.
+        addRenderableWidget(Button.builder(Component.translatable("mca_arcane_combat.open_inventory"), button -> {
+            int entityId = mcaArcane$getResidentId();
+            if (entityId >= 0) {
+                ArcaneNetwork.openMcaInventory(entityId);
+                closeMcaScreen();
             }
-        }).bounds(x, y, 80, 20).build());
+        }).bounds(width / 2 - 100, y, 95, 20).build());
+
+        addRenderableWidget(Button.builder(Component.translatable("mca_arcane_combat.duel"), button -> {
+            int entityId = mcaArcane$getResidentId();
+            if (entityId >= 0) {
+                ArcaneNetwork.requestDuel(entityId);
+                closeMcaScreen();
+            }
+        }).bounds(width / 2 + 5, y, 95, 20).build());
+    }
+
+    private int mcaArcane$getResidentId() {
+        try {
+            Field villagerField = getClass().getDeclaredField("villager");
+            villagerField.setAccessible(true);
+            Object villager = villagerField.get(this);
+            Method asEntity = villager.getClass().getMethod("asEntity");
+            Object entity = asEntity.invoke(villager);
+            return (int) entity.getClass().getMethod("getId").invoke(entity);
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            return -1;
+        }
+    }
+
+    private void closeMcaScreen() {
+        try {
+            getClass().getMethod("close").invoke(this);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Keep MCA's screen functional if its implementation changes.
+        }
     }
 }
