@@ -29,8 +29,7 @@ public final class ResidentArmorInteraction {
         if (!(held.getItem() instanceof ArmorItem armor)) return;
 
         EquipmentSlot slot = armor.getEquipmentSlot();
-        if (slot != EquipmentSlot.HEAD && slot != EquipmentSlot.CHEST
-                && slot != EquipmentSlot.LEGS && slot != EquipmentSlot.FEET) return;
+        if (!ArmorPersistence.isArmorSlot(slot)) return;
 
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
@@ -39,9 +38,13 @@ public final class ResidentArmorInteraction {
         Player player = event.getEntity();
         ItemStack replacement = held.copy();
         replacement.setCount(1);
-        ItemStack previous = resident.getItemBySlot(slot);
 
+        // Release before replacing so the mixin allows this intentional change.
+        ArmorPersistence.release(resident, slot);
+        ItemStack previous = resident.getItemBySlot(slot);
         resident.setItemSlot(slot, replacement);
+        ArmorPersistence.protect(resident, slot);
+
         held.shrink(1);
         if (!previous.isEmpty() && !player.getInventory().add(previous)) {
             player.drop(previous, false);
