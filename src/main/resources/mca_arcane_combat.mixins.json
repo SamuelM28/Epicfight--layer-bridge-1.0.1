@@ -14,9 +14,6 @@
     "McaDuelGuardMixin",
     "McaDuelReputationMixin"
   ],
-  "client": [
-    "McaDuelMenuMixin"
-  ],
   "injectors": {
     "defaultRequire": 1
   }
