@@ -10,7 +10,7 @@ public class ResidentSpellbookScreen extends AbstractContainerScreen<ResidentSpe
     public ResidentSpellbookScreen(ResidentSpellbookMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, Component.translatable("screen.mca_arcane_combat.resident_spellbook"));
         this.imageWidth = 230;
-        this.imageHeight = 330;
+        this.imageHeight = 294;
         this.inventoryLabelY = 999;
         this.titleLabelY = 999;
     }
@@ -20,14 +20,14 @@ public class ResidentSpellbookScreen extends AbstractContainerScreen<ResidentSpe
         graphics.fill(x, y, x + imageWidth, y + imageHeight, 0xFF211C29);
         graphics.fill(x + 4, y + 4, x + imageWidth - 4, y + imageHeight - 4, 0xFF393044);
         graphics.fill(x + 5, y + 22, x + 225, y + 112, 0xFF2B2435);
-        graphics.fill(x + 5, y + 132, x + 225, y + 218, 0xFF2B2435);
-        graphics.fill(x + 5, y + 236, x + 225, y + 324, 0xFF211C29);
+        graphics.fill(x + 5, y + 132, x + 225, y + 202, 0xFF2B2435);
+        graphics.fill(x + 5, y + 204, x + 225, y + 288, 0xFF211C29);
         graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.equipment"), x + 8, y + 7, 0xFFFFFF, false);
         graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.armor"), x + 27, y + 25, 0xD8D0E5, false);
         graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.hands"), x + 194, y + 25, 0xD8D0E5, false);
         graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.spellbook"), x + 91, y + 31, 0xD8D0E5, false);
         graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.resident_inventory"), x + 8, y + 120, 0xFFFFFF, false);
-        graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.player_inventory"), x + 8, y + 224, 0xFFFFFF, false);
+        graphics.drawString(font, Component.translatable("screen.mca_arcane_combat.player_inventory"), x + 8, y + 194, 0xFFFFFF, false);
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
