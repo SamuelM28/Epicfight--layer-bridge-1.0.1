@@ -6,7 +6,6 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -21,20 +20,18 @@ import java.lang.reflect.Method;
         "net.mca.client.gui.AbstractDynamicScreen"
 }, remap = false)
 public abstract class McaDuelMenuMixin {
-    @Shadow protected int width;
-    @Shadow protected int height;
-
     @Inject(method = "setLayout", at = @At("TAIL"), remap = false)
     private void mcaArcane$addDuelButton(String layout, CallbackInfo ci) {
         if (!"main".equals(layout) || !getClass().getSimpleName().equals("InteractScreen")) return;
-        int y = height - 28;
+        net.minecraft.client.gui.screens.Screen screen = (net.minecraft.client.gui.screens.Screen) (Object) this;
+        int y = screen.height - 28;
         mcaArcane$addWidget(Button.builder(Component.translatable("mca_arcane_combat.open_inventory"), button -> {
             int entityId = mcaArcane$getResidentId();
             if (entityId >= 0) {
                 ArcaneNetwork.openMcaInventory(entityId);
                 closeMcaScreen();
             }
-        }).bounds(width / 2 - 100, y, 95, 20).build());
+        }).bounds(screen.width / 2 - 100, y, 95, 20).build());
 
         mcaArcane$addWidget(Button.builder(Component.translatable("mca_arcane_combat.duel"), button -> {
             int entityId = mcaArcane$getResidentId();
@@ -42,7 +39,7 @@ public abstract class McaDuelMenuMixin {
                 ArcaneNetwork.requestDuel(entityId);
                 closeMcaScreen();
             }
-        }).bounds(width / 2 + 5, y, 95, 20).build());
+        }).bounds(screen.width / 2 + 5, y, 95, 20).build());
     }
 
     private void mcaArcane$addWidget(Button button) {
