@@ -105,8 +105,7 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
             }
             @Override public void setChanged() {
                 super.setChanged();
-                Mob resident = getResident();
-                if (resident != null) resident.getEntityData().set(net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN == null ? null : null, false);
+                // AbstractContainerMenu polls this slot during broadcastChanges().
             }
             @Override public int getMaxStackSize() { return 1; }
             @Override public int getMaxStackSize(ItemStack stack) { return 1; }
