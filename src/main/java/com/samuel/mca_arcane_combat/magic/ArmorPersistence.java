@@ -1,8 +1,8 @@
 package com.samuel.mca_arcane_combat.magic;
 
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 
 /**
  * Tracks armor pieces explicitly equipped by a player. Only slot ownership is
@@ -22,17 +22,23 @@ public final class ArmorPersistence {
 
     public static boolean isProtected(Entity entity, EquipmentSlot slot) {
         if (entity == null || !isArmorSlot(slot)) return false;
-        CompoundTag root = entity.getPersistentData().getCompound(ROOT);
-        return root.getBoolean(PREFIX + slot.getName());
+        return entity.getPersistentData().getCompound(ROOT).getBoolean(PREFIX + slot.getName());
     }
 
     public static void protect(Entity entity, EquipmentSlot slot) {
         if (entity == null || !isArmorSlot(slot)) return;
-        entity.getPersistentData().getCompound(ROOT).putBoolean(PREFIX + slot.getName(), true);
+        CompoundTag persistent = entity.getPersistentData();
+        CompoundTag root = persistent.getCompound(ROOT);
+        root.putBoolean(PREFIX + slot.getName(), true);
+        persistent.put(ROOT, root);
     }
 
     public static void release(Entity entity, EquipmentSlot slot) {
         if (entity == null || !isArmorSlot(slot)) return;
-        entity.getPersistentData().getCompound(ROOT).remove(PREFIX + slot.getName());
+        CompoundTag persistent = entity.getPersistentData();
+        CompoundTag root = persistent.getCompound(ROOT);
+        root.remove(PREFIX + slot.getName());
+        if (root.isEmpty()) persistent.remove(ROOT);
+        else persistent.put(ROOT, root);
     }
 }
