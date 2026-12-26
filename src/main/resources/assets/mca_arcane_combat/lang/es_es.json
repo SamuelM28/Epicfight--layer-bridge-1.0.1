@@ -1,4 +1,11 @@
 {
+  "screen.mca_arcane_combat.resident_spellbook": "Equipamiento del residente",
+  "screen.mca_arcane_combat.equipment": "Equipamiento",
+  "screen.mca_arcane_combat.armor": "Armadura",
+  "screen.mca_arcane_combat.hands": "Manos",
+  "screen.mca_arcane_combat.spellbook": "Grimorio",
+  "screen.mca_arcane_combat.resident_inventory": "Inventario del residente",
+  "screen.mca_arcane_combat.player_inventory": "Tu inventario",
   "mca_arcane_combat.duel": "Duelo amistoso",
   "mca_arcane_combat.reward.title": "Elige tu recompensa del duelo",
   "mca_arcane_combat.reward.search": "Buscar objetos",
