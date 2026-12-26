@@ -18,7 +18,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public class ResidentSpellbookMenu extends AbstractContainerMenu {
-    private static final int RESIDENT_INVENTORY_SLOTS = 36;
+    private static final int RESIDENT_INVENTORY_SLOTS = 27;
     private static final int EQUIPMENT_START = 0;
     private static final int SPELLBOOK_SLOT = 6;
     private static final int RESIDENT_INVENTORY_START = 7;
@@ -66,9 +66,9 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
         for (int i = 0; i < RESIDENT_INVENTORY_SLOTS; i++) addResidentInventorySlot(i, 8 + (i % 9) * 18, 143 + (i / 9) * 18);
 
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
-            addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 246 + row * 18));
+            addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 210 + row * 18));
         for (int col = 0; col < 9; col++)
-            addSlot(new Slot(inventory, col, 8 + col * 18, 304));
+            addSlot(new Slot(inventory, col, 8 + col * 18, 268));
     }
 
     private Mob getResident() {
