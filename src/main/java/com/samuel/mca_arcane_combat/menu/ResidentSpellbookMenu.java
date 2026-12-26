@@ -1,10 +1,12 @@
 package com.samuel.mca_arcane_combat.menu;
 
 import com.samuel.mca_arcane_combat.magic.ArmorPersistence;
+import com.samuel.mca_arcane_combat.magic.McaInventoryAccess;
 import com.samuel.mca_arcane_combat.magic.SpellcasterCapability;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -16,13 +18,16 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 public class ResidentSpellbookMenu extends AbstractContainerMenu {
+    private static final int RESIDENT_INVENTORY_SLOTS = 36;
+    private static final int EQUIPMENT_START = 0;
+    private static final int SPELLBOOK_SLOT = 6;
+    private static final int RESIDENT_INVENTORY_START = 7;
+    private static final int PLAYER_INVENTORY_START = RESIDENT_INVENTORY_START + RESIDENT_INVENTORY_SLOTS;
+    private static final int PLAYER_HOTBAR_START = PLAYER_INVENTORY_START + 27;
+
     private final int residentId;
     private final SimpleContainer arcaneSlot = new SimpleContainer(1);
     private final Player player;
-    private static final EquipmentSlot[] EQUIPMENT = {
-            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
-            EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND
-    };
 
     public ResidentSpellbookMenu(int id, Inventory inventory, FriendlyByteBuf data) {
         this(id, inventory, data.readVarInt());
@@ -38,16 +43,14 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
                     .ifPresent(data -> arcaneSlot.setItem(0, data.getSpellbook().copy()));
         }
 
-        // Real resident equipment slots: these are backed directly by Mob equipment,
-        // not by a second inventory, so items cannot be duplicated by the GUI.
-        addEquipmentSlot(EquipmentSlot.HEAD, 8, 26);
-        addEquipmentSlot(EquipmentSlot.CHEST, 8, 44);
-        addEquipmentSlot(EquipmentSlot.LEGS, 8, 62);
-        addEquipmentSlot(EquipmentSlot.FEET, 8, 80);
-        addEquipmentSlot(EquipmentSlot.MAINHAND, 134, 35);
-        addEquipmentSlot(EquipmentSlot.OFFHAND, 134, 53);
+        addEquipmentSlot(EquipmentSlot.HEAD, 8, 35);
+        addEquipmentSlot(EquipmentSlot.CHEST, 8, 53);
+        addEquipmentSlot(EquipmentSlot.LEGS, 8, 71);
+        addEquipmentSlot(EquipmentSlot.FEET, 8, 89);
+        addEquipmentSlot(EquipmentSlot.MAINHAND, 200, 44);
+        addEquipmentSlot(EquipmentSlot.OFFHAND, 200, 62);
 
-        this.addSlot(new Slot(arcaneSlot, 0, 80, 44) {
+        addSlot(new Slot(arcaneSlot, 0, 104, 53) {
             @Override public boolean mayPlace(ItemStack stack) {
                 ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
                 return key != null && (key.getPath().contains("spellbook") || key.getPath().contains("spell_book"));
@@ -58,10 +61,14 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
             }
         });
 
+        // Fixed slot count keeps client/server menu indices identical. Each slot is
+        // a live view of MCA's own Container; no shadow inventory is created.
+        for (int i = 0; i < RESIDENT_INVENTORY_SLOTS; i++) addResidentInventorySlot(i, 8 + (i % 9) * 18, 143 + (i / 9) * 18);
+
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
-            addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 139 + row * 18));
+            addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 246 + row * 18));
         for (int col = 0; col < 9; col++)
-            addSlot(new Slot(inventory, col, 8 + col * 18, 197));
+            addSlot(new Slot(inventory, col, 8 + col * 18, 304));
     }
 
     private Mob getResident() {
@@ -69,8 +76,12 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
         return entity instanceof Mob mob && SpellcasterCapability.isMcaResident(mob) ? mob : null;
     }
 
+    private Container getResidentInventory() {
+        return McaInventoryAccess.getInventory(getResident());
+    }
+
     private void addEquipmentSlot(EquipmentSlot equipmentSlot, int x, int y) {
-        this.addSlot(new Slot(new SimpleContainer(1), 0, x, y) {
+        addSlot(new Slot(new SimpleContainer(1), 0, x, y) {
             @Override public ItemStack getItem() {
                 Mob resident = getResident();
                 return resident == null ? ItemStack.EMPTY : resident.getItemBySlot(equipmentSlot);
@@ -86,8 +97,7 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
             @Override public void set(ItemStack stack) {
                 Mob resident = getResident();
                 if (resident == null || player.level().isClientSide) return;
-                if (ArmorPersistence.isArmorSlot(equipmentSlot))
-                    ArmorPersistence.release(resident, equipmentSlot);
+                if (ArmorPersistence.isArmorSlot(equipmentSlot)) ArmorPersistence.release(resident, equipmentSlot);
                 resident.setItemSlot(equipmentSlot, stack.copy());
                 if (ArmorPersistence.isArmorSlot(equipmentSlot) && !stack.isEmpty())
                     ArmorPersistence.protect(resident, equipmentSlot);
@@ -103,12 +113,44 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
                 set(remainder);
                 return removed;
             }
-            @Override public void setChanged() {
-                super.setChanged();
-                // AbstractContainerMenu polls this slot during broadcastChanges().
-            }
+            @Override public void setChanged() { super.setChanged(); }
             @Override public int getMaxStackSize() { return 1; }
             @Override public int getMaxStackSize(ItemStack stack) { return 1; }
+        });
+    }
+
+    private void addResidentInventorySlot(int inventoryIndex, int x, int y) {
+        addSlot(new Slot(new SimpleContainer(1), 0, x, y) {
+            @Override public ItemStack getItem() {
+                Container inventory = getResidentInventory();
+                return inventory != null && inventoryIndex < inventory.getContainerSize()
+                        ? inventory.getItem(inventoryIndex) : ItemStack.EMPTY;
+            }
+            @Override public boolean hasItem() { return !getItem().isEmpty(); }
+            @Override public boolean mayPlace(ItemStack stack) {
+                Container inventory = getResidentInventory();
+                return inventory != null && inventoryIndex < inventory.getContainerSize()
+                        && inventory.canPlaceItem(inventoryIndex, stack);
+            }
+            @Override public void set(ItemStack stack) {
+                Container inventory = getResidentInventory();
+                if (inventory == null || player.level().isClientSide
+                        || inventoryIndex >= inventory.getContainerSize()) return;
+                inventory.setItem(inventoryIndex, stack);
+                inventory.setChanged();
+                setChanged();
+            }
+            @Override public ItemStack remove(int amount) {
+                Container inventory = getResidentInventory();
+                if (inventory == null || inventoryIndex >= inventory.getContainerSize()) return ItemStack.EMPTY;
+                ItemStack result = inventory.removeItem(inventoryIndex, amount);
+                if (!result.isEmpty()) {
+                    inventory.setChanged();
+                    setChanged();
+                }
+                return result;
+            }
+            @Override public void setChanged() { super.setChanged(); }
         });
     }
 
@@ -127,35 +169,53 @@ public class ResidentSpellbookMenu extends AbstractContainerMenu {
 
     @Override public ItemStack quickMoveStack(Player player, int index) {
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
-        Slot slot = slots.get(index);
-        if (slot == null || !slot.hasItem()) return ItemStack.EMPTY;
-        ItemStack original = slot.getItem();
-        ItemStack copy = original.copy();
-        if (index == 6) {
-            if (!moveItemStackTo(original, 7, 43, true)) return ItemStack.EMPTY;
-        } else if (index >= 7) {
-            boolean moved = false;
-            for (int equipment = 0; equipment < 6; equipment++) {
-                Slot target = slots.get(equipment);
-                if (target.mayPlace(original) && !target.hasItem()) {
-                    ItemStack one = original.copy();
+        Slot source = slots.get(index);
+        if (source == null || !source.hasItem()) return ItemStack.EMPTY;
+        ItemStack stack = source.getItem();
+        ItemStack original = stack.copy();
+        boolean moved = false;
+
+        if (index == SPELLBOOK_SLOT) {
+            moved = moveItemStackTo(stack, PLAYER_INVENTORY_START, slots.size(), true);
+        } else if (index >= RESIDENT_INVENTORY_START && index < PLAYER_INVENTORY_START) {
+            // MCA inventory -> resident equipment first, then player inventory.
+            for (int i = EQUIPMENT_START; i < SPELLBOOK_SLOT && !stack.isEmpty(); i++) {
+                Slot target = slots.get(i);
+                if (!target.hasItem() && target.mayPlace(stack)) {
+                    ItemStack one = stack.copy();
                     one.setCount(1);
                     target.set(one);
-                    original.shrink(1);
+                    stack.shrink(1);
                     moved = true;
                     break;
                 }
             }
-            if (!moved && slot.mayPlace(original))
-                moved = moveItemStackTo(original, 6, 7, false);
-            if (!moved) return ItemStack.EMPTY;
+            if (!stack.isEmpty()) moved |= moveItemStackTo(stack, PLAYER_INVENTORY_START, slots.size(), true);
+        } else if (index >= PLAYER_INVENTORY_START) {
+            // Player inventory -> equipment, spellbook, then MCA inventory.
+            for (int i = EQUIPMENT_START; i < SPELLBOOK_SLOT && !stack.isEmpty(); i++) {
+                Slot target = slots.get(i);
+                if (!target.hasItem() && target.mayPlace(stack)) {
+                    ItemStack one = stack.copy();
+                    one.setCount(1);
+                    target.set(one);
+                    stack.shrink(1);
+                    moved = true;
+                    break;
+                }
+            }
+            if (!stack.isEmpty() && slots.get(SPELLBOOK_SLOT).mayPlace(stack))
+                moved |= moveItemStackTo(stack, SPELLBOOK_SLOT, SPELLBOOK_SLOT + 1, false);
+            if (!stack.isEmpty()) moved |= moveItemStackTo(stack, RESIDENT_INVENTORY_START, PLAYER_INVENTORY_START, false);
         } else {
-            if (!moveItemStackTo(original, 7, 43, true)) return ItemStack.EMPTY;
+            moved = moveItemStackTo(stack, PLAYER_INVENTORY_START, slots.size(), true);
         }
-        if (original.isEmpty()) slot.set(ItemStack.EMPTY); else slot.setChanged();
-        if (original.getCount() == copy.getCount()) return ItemStack.EMPTY;
-        slot.onTake(player, original);
-        return copy;
+
+        if (!moved) return ItemStack.EMPTY;
+        if (stack.isEmpty()) source.set(ItemStack.EMPTY); else source.setChanged();
+        if (stack.getCount() == original.getCount()) return ItemStack.EMPTY;
+        source.onTake(player, stack);
+        return original;
     }
 
     @Override public void removed(Player player) {
