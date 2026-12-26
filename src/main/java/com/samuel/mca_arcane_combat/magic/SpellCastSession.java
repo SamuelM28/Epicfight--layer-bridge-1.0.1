@@ -21,6 +21,7 @@ public final class SpellCastSession {
     private final int cooldownTicks;
     private boolean active;
     private boolean continuousPulseFired;
+    private boolean successfulCastRecorded;
 
     public SpellCastSession(Mob caster, SpellSelector.Choice choice, MagicData data) {
         this.caster = caster;
@@ -31,15 +32,12 @@ public final class SpellCastSession {
         this.castingItem = choice.castingItem() == null ? ItemStack.EMPTY : choice.castingItem().copy();
         int recasts = Math.max(1, spell.getRecastCount(1, caster));
         // Continuous casts pay one normal spell-cost pulse every 10 ticks.
-        // Multiplying by duration here would charge the entire channel cost on
-        // every pulse and drain mana quadratically with channel length.
         this.manaPerPulse = spell.getManaCost(spellLevel) / (float) recasts;
         this.cooldownTicks = Math.max(1, spell.getSpellCooldown() / recasts);
     }
 
     public static float requiredManaForCast(AbstractSpell spell, int level, LivingEntity caster) {
         int recasts = Math.max(1, spell.getRecastCount(1, caster));
-        // Match the amount actually deducted by each continuous-cast pulse.
         return spell.getManaCost(level) / (float) recasts;
     }
 
@@ -87,6 +85,7 @@ public final class SpellCastSession {
                 data.addMana(-manaPerPulse);
                 spell.onCast(caster.level(), spellLevel, caster, CastSource.MOB, data);
                 continuousPulseFired = true;
+                recordSuccessfulCast();
             }
             if (data.getCastDurationRemaining() <= 0) finish(false);
             return active;
@@ -105,6 +104,7 @@ public final class SpellCastSession {
                     } else {
                         data.addMana(-manaPerPulse);
                         spell.onCast(caster.level(), spellLevel, caster, CastSource.MOB, data);
+                        recordSuccessfulCast();
                     }
                 }
                 if (!cancelled) data.getPlayerCooldowns().addCooldown(spell, cooldownTicks);
@@ -116,6 +116,13 @@ public final class SpellCastSession {
             clearCastingContext();
             active = false;
         }
+    }
+
+    private void recordSuccessfulCast() {
+        if (successfulCastRecorded) return;
+        caster.getCapability(SpellcasterCapability.DATA).ifPresent(capability ->
+                capability.recordSuccessfulSpell(spell.getSpellResource().toString()));
+        successfulCastRecorded = true;
     }
 
     private void clearCastingContext() {
