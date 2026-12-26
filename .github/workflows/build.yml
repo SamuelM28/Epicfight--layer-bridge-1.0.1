@@ -1,7 +1,7 @@
 name: Build MCA Arcane Combat
 on:
   push:
-    branches: [mca-arcane-combat]
+    branches: [mca-arcane-combat, mca-inventory-integration]
   workflow_dispatch:
 jobs:
   build:
