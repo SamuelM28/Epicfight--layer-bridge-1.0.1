@@ -1,5 +1,6 @@
 {
   "mca_arcane_combat.duel": "Duelo amistoso",
   "mca_arcane_combat.reward.title": "Elige tu recompensa del duelo",
-  "mca_arcane_combat.reward.search": "Buscar objetos"
+  "mca_arcane_combat.reward.search": "Buscar objetos",
+  "mca_arcane_combat.open_inventory": "Abrir inventario"
 }
