@@ -14,10 +14,20 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 
-/** Selects the best currently-available spell; cooldowns remain per spell in Iron's MagicData. */
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+
+/** Selects a strong available spell while rotating through the resident's spell options. */
 public final class SpellSelector {
+    private static final double TACTICAL_REPEAT_MARGIN = 0.75;
     private SpellSelector() {}
     public record Choice(InventoryMagicScanner.SpellEntry entry, LivingEntity target, double score, ItemStack castingItem) {}
+    private record Candidate(Choice choice, String spellId) {}
 
     public static Choice choose(Mob caster, LivingEntity enemy, InventoryMagicScanner.Snapshot inventory, MagicData data) {
         if (inventory == null || inventory.spells().isEmpty()) return null;
@@ -25,7 +35,9 @@ public final class SpellSelector {
         if (enemyValid) faceTarget(caster, enemy);
         double enemyDistance = enemyValid ? caster.distanceTo(enemy) : Double.MAX_VALUE;
         boolean needsHealing = caster.getHealth() <= caster.getMaxHealth() * SpellPriorityConfig.SUPPORT_HEALTH_THRESHOLD.get();
-        Choice best = null;
+
+        SpellcasterData rotation = caster.getCapability(SpellcasterCapability.DATA).orElse(null);
+        Map<String, Candidate> candidatesById = new LinkedHashMap<>();
         for (InventoryMagicScanner.SpellEntry entry : inventory.spells()) {
             try {
                 AbstractSpell spell = entry.spell();
@@ -59,14 +71,53 @@ public final class SpellSelector {
                 double score = support
                         ? (healing ? 3.5 : 2.6) + (1.0 - caster.getHealth() / Math.max(1.0F, caster.getMaxHealth())) * 2.0 - manaCost * 0.002
                         : score(category, level, enemyDistance, manaCost, caster, enemy);
-                if (score >= 0 && (best == null || score > best.score()))
-                    best = new Choice(entry, spellTarget, score, focus.copy());
+                if (score < 0) continue;
+
+                String spellId = spell.getSpellResource().toString();
+                Choice choice = new Choice(entry, spellTarget, score, focus.copy());
+                Candidate previous = candidatesById.get(spellId);
+                if (previous == null || score > previous.choice().score()) {
+                    candidatesById.put(spellId, new Candidate(choice, spellId));
+                }
             } catch (RuntimeException | LinkageError failure) {
                 data.resetAdditionalCastData();
                 data.setPlayerCastingItem(ItemStack.EMPTY);
             }
         }
-        return best;
+
+        if (candidatesById.isEmpty()) return null;
+        Set<String> availableIds = new LinkedHashSet<>(candidatesById.keySet());
+        if (rotation != null) rotation.prepareSpellCycle(availableIds);
+
+        Candidate bestUnused = null;
+        Candidate bestUsed = null;
+        List<Candidate> unusedTies = new ArrayList<>();
+        List<Candidate> usedTies = new ArrayList<>();
+        for (Candidate candidate : candidatesById.values()) {
+            boolean used = rotation != null && rotation.hasUsedSpell(candidate.spellId());
+            Candidate current = used ? bestUsed : bestUnused;
+            if (current == null || candidate.choice().score() > current.choice().score() + 1.0e-6) {
+                if (used) { bestUsed = candidate; usedTies.clear(); usedTies.add(candidate); }
+                else { bestUnused = candidate; unusedTies.clear(); unusedTies.add(candidate); }
+            } else if (Math.abs(candidate.choice().score() - current.choice().score()) <= 1.0e-6) {
+                (used ? usedTies : unusedTies).add(candidate);
+            }
+        }
+
+        // A clearly superior tactical option may repeat; otherwise rotate to an unused spell.
+        Candidate selected;
+        if (bestUsed != null && (bestUnused == null
+                || bestUsed.choice().score() > bestUnused.choice().score() + TACTICAL_REPEAT_MARGIN)) {
+            selected = randomTie(usedTies, bestUsed);
+        } else {
+            selected = randomTie(unusedTies, bestUnused != null ? bestUnused : bestUsed);
+        }
+        return selected == null ? null : selected.choice();
+    }
+
+    private static Candidate randomTie(List<Candidate> ties, Candidate fallback) {
+        if (ties == null || ties.isEmpty()) return fallback;
+        return ties.get(ThreadLocalRandom.current().nextInt(ties.size()));
     }
 
     private static void faceTarget(Mob caster, LivingEntity target) {
