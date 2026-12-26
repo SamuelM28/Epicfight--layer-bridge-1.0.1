@@ -11,6 +11,8 @@ Forge addon targeting Minecraft 1.20.1.
 
 ## Implemented in this branch
 - MCA resident inventory adapter using the resident's normal getInventory() container.
+- Direct access to the native MCA 27-slot inventory from the resident interaction menu, without copying or replacing its inventory data.
+- Armor equipping for any MCA resident: right-click while holding a helmet, chestplate, leggings, or boots. The resident equips it in the real Mob equipment slot; replaced armor is returned to the player's inventory (or dropped if full).
 - Reads real Iron's ISpellContainer data from spellbooks and imbued items; extracts the actual registered spell and stored level from each slot.
 - Detects Iron's staff/casting implement classes independently from the spellbook.
 - Persistent per-resident Iron's MagicData, mana regeneration, and cooldown ticking.
@@ -23,10 +25,10 @@ Forge addon targeting Minecraft 1.20.1.
 - Golem Magicka-inspired spell categories and configurable priority weights for range, mana cost, spell level, AoE radius, and nearby-target bonus. Values are in the common config file.
 
 ## Design constraints
-The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It adds a lightweight combat goal to MCA residents, regardless of profession. It activates only when the resident already has a valid hostile target and an inventory book contains an enabled combat spell. The goal owns MOVE/LOOK during the engagement, waits through cooldowns, and yields when the book or hostile target is gone.
+The addon does not change MCA professions, does not require the mage profession, does not use Curios, and does not replace Heartstead schedules or resident routines. It adds a lightweight combat goal to MCA residents, regardless of profession. The inventory button and armor interaction are separate from the spell AI: they do not require parent status, hearts, a profession, or a spellbook. It activates only when the resident already has a valid hostile target and an inventory book contains an enabled combat spell. The goal owns MOVE/LOOK during the engagement, waits through cooldowns, and yields when the book or hostile target is gone.
 
 ## Build
 Java 17, Gradle 8.1.1 with MixinGradle/refmap generation. Iron's Spells 3.16.3 (Curse Maven file 8680180) and Iron's Lib 2.4.0 (Curse Maven file 9687937) are resolved from Curse Maven; neither is bundled in the addon JAR. Third-party mod JARs are not bundled.
 
 ## Verification status
-Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.3 before it should be treated as a release build.
+Source implementation is in place, but it must still pass the GitHub Actions compile and an in-game Forge test with MCA 7.7.6 + Heartstead + Iron's 3.16.3 before it should be treated as a release build. Armor rendering depends on the MCA/Heartstead resident renderer honoring vanilla Mob equipment slots and must be checked in-game.
