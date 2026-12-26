@@ -110,6 +110,11 @@ public final class InventorySpellGoal extends Goal {
         lastTargetSeenTick = Integer.MIN_VALUE;
     }
 
+    /** True only during an actual spell-cast session; cooldown/mana fallback remains physical. */
+    public boolean isActivelyCasting() {
+        return session != null && session.isActive();
+    }
+
     private void captureTarget() {
         LivingEntity acquired = McaTargetResolver.target(mob);
         if (validTarget(acquired)) {
